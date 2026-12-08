@@ -63,6 +63,7 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   /* Tema 2027 — faixa inteira em bronze, degradê suave (claro no alto, mais fechado embaixo) */
   background: linear-gradient(180deg, #D79B50 0%, #B9702F 52%, #8F5127 100%);
   color: #FFFDF7;
+  position: relative;   /* prende a textura (::before) só à faixa bronze, sem cobrir a barra do mês */
   overflow: hidden;
   border-bottom: 4px solid #F0D3A0;
 }
