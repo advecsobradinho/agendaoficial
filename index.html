@@ -60,17 +60,19 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   z-index: 20;
 }
 .topbar {
-  background: linear-gradient(135deg, #143240 0%, #264C5E 55%, #2E5C70 100%);
+  /* Tema 2027 — faixa inteira em bronze, degradê suave (claro no alto, mais fechado embaixo) */
+  background: linear-gradient(180deg, #D79B50 0%, #B9702F 52%, #8F5127 100%);
   color: #FFFDF7;
   overflow: hidden;
-  border-bottom: 4px solid var(--gold);
+  border-bottom: 4px solid #F0D3A0;
 }
 .topbar::before {
   content: "";
   position: absolute; inset: 0;
   background-image:
-    radial-gradient(circle at 90% 0%, rgba(229,201,125,.18), transparent 35%),
-    radial-gradient(circle at 0% 100%, rgba(229,201,125,.10), transparent 40%);
+    radial-gradient(ellipse at 50% -20%, rgba(255,226,170,.40), transparent 60%),
+    radial-gradient(rgba(70,30,5,.10) 1px, transparent 1.2px);
+  background-size: auto, 3px 3px;
   pointer-events: none;
 }
 .topbar-inner {
@@ -129,18 +131,18 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   gap: 7px;
   margin-top: 14px;
   padding: 6px 14px 6px 10px;
-  background: rgba(229,201,125,.14);
-  border: 1px solid rgba(229,201,125,.42);
+  background: rgba(255,240,210,.16);
+  border: 1px solid rgba(255,240,210,.50);
   border-radius: 999px;
   font-size: 11.5px;
   font-weight: 700;
   letter-spacing: 1.2px;
   text-transform: uppercase;
-  color: var(--gold-light);
+  color: #FFF1D0;
 }
 .agenda-chip svg {
   width: 13px; height: 13px;
-  color: var(--gold-light);
+  color: #FFF1D0;
   flex-shrink: 0;
 }
 /* Banner anual (Ano Temático) — texto/CSS puro, sem imagem
@@ -153,16 +155,11 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   align-items: center;
   justify-content: center;
   gap: 22px;
-  padding: 10px 26px;
+  padding: 0 12px;
   color: #FBF1DC;
   user-select: none;
   overflow: hidden;
-  border-radius: 14px;
-  /* Tema 2027 — Ano da Unidade: fundo bronze/dourado, texto creme */
-  background:
-    radial-gradient(ellipse at 15% 0%, rgba(255,214,140,.38), transparent 55%),
-    linear-gradient(180deg, #D9953F 0%, #B2672B 48%, #8A4A24 100%);
-  box-shadow: inset 0 0 0 1px rgba(255,236,200,.22), 0 6px 18px rgba(0,0,0,.22);
+  /* sem painel: o texto do tema fica direto sobre a faixa bronze */
 }
 .b-year {
   font-family: 'Oswald', 'Manrope', sans-serif;
@@ -247,7 +244,7 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   gap: 9px;
   padding: 4px 0 4px 24px;
   margin-left: auto;
-  border-left: 1px solid rgba(229,201,125,.28);
+  border-left: 1px solid rgba(255,236,200,.38);
 }
 .lead-row {
   display: flex;
@@ -258,7 +255,7 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   font-size: 9.5px;
   text-transform: uppercase;
   letter-spacing: 2px;
-  color: var(--gold-light);
+  color: #FFE2A8;
   font-weight: 600;
   margin-bottom: 3px;
 }
@@ -1943,8 +1940,8 @@ main {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: rgba(255,253,247,0.10);
-  border: 1px solid rgba(229,201,125,0.30);
+  background: rgba(70,30,5,0.22);
+  border: 1px solid rgba(255,236,200,0.40);
   border-radius: 10px;
   padding: 6px 10px;
   cursor: pointer;
@@ -1952,8 +1949,8 @@ main {
   position: relative;
 }
 .user-badge:hover {
-  background: rgba(255,253,247,0.18);
-  border-color: rgba(229,201,125,0.50);
+  background: rgba(70,30,5,0.32);
+  border-color: rgba(255,236,200,0.60);
 }
 .user-avatar {
   width: 28px; height: 28px;
@@ -1969,7 +1966,7 @@ main {
 .user-name {
   font-size: 12.5px;
   font-weight: 700;
-  color: var(--gold-light);
+  color: #FFF1D0;
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1978,7 +1975,7 @@ main {
 .user-role {
   font-size: 10px;
   font-weight: 600;
-  color: var(--gold);
+  color: #FFD99A;
   text-transform: uppercase;
   letter-spacing: .5px;
 }
