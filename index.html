@@ -152,23 +152,31 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 18px;
-  padding: 0 12px;
-  color: #FAF6EC;
+  gap: 22px;
+  padding: 10px 26px;
+  color: #FBF1DC;
   user-select: none;
-  overflow: hidden; /* evita que o shout vaze sobre o verse em telas estreitas */
+  overflow: hidden;
+  border-radius: 14px;
+  /* Tema 2027 — Ano da Unidade: fundo bronze/dourado, texto creme */
+  background:
+    radial-gradient(ellipse at 15% 0%, rgba(255,214,140,.38), transparent 55%),
+    linear-gradient(180deg, #D9953F 0%, #B2672B 48%, #8A4A24 100%);
+  box-shadow: inset 0 0 0 1px rgba(255,236,200,.22), 0 6px 18px rgba(0,0,0,.22);
 }
 .b-year {
   font-family: 'Oswald', 'Manrope', sans-serif;
-  font-size: clamp(36px, 4vw, 56px);
+  font-size: clamp(30px, 3.3vw, 46px);
   font-weight: 700;
-  line-height: 0.9;
-  letter-spacing: 0;
-  color: #FAF6EC;
-  padding-right: 14px;
-  border-right: 1px solid rgba(229, 201, 125, 0.32);
-  display: flex;
-  align-items: center;
+  line-height: .84;
+  width: 2ch;                 /* quebra "2027" em "20" / "27" (bloco vertical como no tema) */
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  background: linear-gradient(180deg, #FFF3D6 0%, #F6D9A0 55%, #E8BC76 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
   flex-shrink: 0;
 }
 .b-title {
@@ -179,54 +187,48 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   min-width: 0;
 }
 .b-script {
-  font-family: 'Allura', 'Fraunces', cursive;
-  font-size: clamp(16px, 1.8vw, 24px);
-  font-weight: 400;
-  color: #F1E4BD;
-  line-height: 0.9;
-  margin-bottom: -4px;
-  margin-left: 14px;
-  letter-spacing: .5px;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(15px, 1.9vw, 27px);
+  font-weight: 300;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: #FBF1DC;
+  line-height: 1;
+  margin-bottom: 2px;
 }
 .b-shout {
-  font-family: 'Fraunces', serif;
-  font-size: clamp(26px, 3.1vw, 44px);
-  font-weight: 900;
+  font-family: 'Fraunces', Georgia, serif;
+  font-size: clamp(26px, 3.4vw, 50px);
+  font-weight: 400;
   line-height: 1;
-  letter-spacing: .8px;
-  background: repeating-linear-gradient(
-    -55deg,
-    #C9A14A 0px,
-    #C9A14A 4px,
-    #E5C97D 4px,
-    #E5C97D 7px
-  );
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-  text-shadow: 0 2px 6px rgba(0,0,0,.18);
+  letter-spacing: 1px;
+  color: #FFF6E3;
+  text-shadow: 0 2px 8px rgba(80,40,10,.28);
 }
 .b-verse {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   font-family: 'Manrope', sans-serif;
-  color: #FAF6EC;
-  letter-spacing: 1.4px;
-  padding-left: 14px;
-  border-left: 1px solid rgba(229, 201, 125, 0.32);
+  color: #FBF1DC;
+  letter-spacing: 3px;
+  text-transform: uppercase;
   flex-shrink: 0;
+  align-self: flex-start;
+  padding-top: 4px;
 }
 .b-verse-title {
-  font-size: 11px;
-  font-weight: 700;
+  font-size: 10px;
+  font-weight: 600;
+  max-width: 150px;
+  line-height: 1.5;
 }
 .b-verse-ref {
   font-size: 10px;
-  font-weight: 600;
-  color: rgba(229, 201, 125, 0.85);
-  margin-top: 2px;
+  font-weight: 700;
+  color: #FFE2A8;
+  margin-top: 3px;
+  letter-spacing: 2px;
 }
 @media (max-width: 1280px) {
   .b-verse { display: none; }
@@ -2268,36 +2270,44 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
     </div>
     <!-- ════════════════════════════════════════════════════════════════════════════
          BANNER ANUAL (Ano Temático ADVEC) — texto puro (CSS), sem imagem
-         Para trocar nos próximos anos: edite diretamente os textos abaixo.
-           .b-year       → ano (ex: 2026 → 2027)
-           .b-script     → subtítulo cursivo  (ex: "Ano da")
-           .b-shout      → palavra principal  (ex: "ORAÇÃO")
-           .b-verse-title→ frase do versículo (ex: "ORAI SEM CESSAR")
-           .b-verse-ref  → referência         (ex: "1 TS. 5:17")
-         Também atualize o aria-label do bloco e o ano no comentário acima.
-         Ano atual: 2026
+         Ano atual: 2027 — "Ano da Unidade" (Jo 17:21).
+         Para o próximo ano: edite SITE_CONFIG_DEFAULTS no script E os textos abaixo
+         (o HTML estático evita "piscar" o tema antigo ao abrir).
          ════════════════════════════════════════════════════════════════════════════ -->
-    <div class="topbar-banner" role="img" aria-label="Ano da Oração 2026 — Orai sem cessar (1 Ts 5:17)" id="hdr-banner">
-      <span class="b-year" id="hdr-year">2026</span>
+    <div class="topbar-banner" role="img" aria-label="ANO DA UNIDADE 2027 — “Para que todos sejam um...” (João 17:21)" id="hdr-banner">
+      <span class="b-year" id="hdr-year">2027</span>
       <div class="b-title">
-        <span class="b-script" id="hdr-script">Ano da</span>
-        <span class="b-shout" id="hdr-shout">ORAÇÃO</span>
+        <span class="b-script" id="hdr-script">ANO DA</span>
+        <span class="b-shout" id="hdr-shout">UNIDADE</span>
       </div>
       <div class="b-verse">
-        <span class="b-verse-title" id="hdr-verse-title">ORAI SEM CESSAR</span>
-        <span class="b-verse-ref" id="hdr-verse-ref">1 TS. 5:17</span>
+        <span class="b-verse-title" id="hdr-verse-title">“Para que todos sejam um...”</span>
+        <span class="b-verse-ref" id="hdr-verse-ref">João 17:21</span>
       </div>
     </div>
     <div class="leadership">
       <div class="lead-row">
         <div class="lead-label">Pastor Dirigente</div>
-        <div class="lead-name" id="hdr-leader">Pr. Márcio Nascimento</div>
+        <div class="lead-name" id="hdr-leader">Pr. Willian Borges</div>
       </div>
-      <div class="lead-row">
+      <div class="lead-row" id="hdr-vice-row" style="display:none">
         <div class="lead-label">Vice Dirigente</div>
-        <div class="lead-name" id="hdr-vice">Dc. Willian Borges</div>
+        <div class="lead-name" id="hdr-vice"></div>
       </div>
     </div>
+    <script>
+      // Dirigentes guardados no aparelho (gravados quando a agenda carrega): evita o "pisca" ao abrir
+      try {
+        var _l = JSON.parse(localStorage.getItem("advec_leaders") || "null");
+        if (_l) {
+          if (_l.l) document.getElementById("hdr-leader").textContent = _l.l;
+          if (_l.v) {
+            document.getElementById("hdr-vice").textContent = _l.v;
+            document.getElementById("hdr-vice-row").style.display = "";
+          }
+        }
+      } catch (e) {}
+    </script>
     <div class="topbar-actions">
       <div id="user-badge-container"></div>
       <button id="add-btn" class="btn btn-gold hidden" style="display:none">
@@ -2515,19 +2525,25 @@ const NEW_STRUCTURE_DATE = "2026-05-17";  // a partir desta data: nova estrutura
 // Guardados no Firestore em config/site; aqui ficam os fallbacks usados enquanto
 // não há config salva (e como base para "restaurar padrão").
 // ════════════════════════════════════════════════════════════════════════════
+// O TEMA DO ANO (ano, título, versículo) é FIXO aqui no código — não vem do Firestore,
+// para a agenda já abrir certa, sem "piscar" o tema antigo. Para o próximo ano, edite
+// os valores abaixo e o bloco do banner no HTML (#hdr-banner).
+// O que o ADMIN edita na tela (Configurações → Dirigentes): leaderName e viceName.
 const SITE_CONFIG_DEFAULTS = {
   churchName: "ADVEC Sobradinho",
-  year:       "2026",
-  yearScript: "Ano da",
-  yearShout:  "ORAÇÃO",
-  verseTitle: "ORAI SEM CESSAR",
-  verseRef:   "1 TS. 5:17",
-  leaderName: "Pr. Márcio Nascimento",
-  viceName:   "Dc. Willian Borges",
+  year:       "2027",
+  yearScript: "ANO DA",
+  yearShout:  "UNIDADE",
+  verseTitle: "“Para que todos sejam um...”",
+  verseRef:   "João 17:21",
+  leaderName: "Pr. Willian Borges",
+  viceName:   "",              // vazio = não há vice dirigente (a linha some do cabeçalho)
 };
-// Configuração efetiva (defaults sobrepostos pelo que estiver salvo no Firestore).
+// Configuração efetiva: tema fixo + dirigentes (do Firestore, se houver).
 function getSiteConfig() {
-  return { ...SITE_CONFIG_DEFAULTS, ...(state.siteConfig || {}) };
+  const sv = state.siteConfig || {};
+  const pick = (k) => (typeof sv[k] === "string" ? sv[k] : SITE_CONFIG_DEFAULTS[k]);
+  return { ...SITE_CONFIG_DEFAULTS, leaderName: pick("leaderName"), viceName: pick("viceName") };
 }
 
 // Aplica a configuração do cabeçalho no DOM (topbar, banner, dirigentes) e no
@@ -2543,6 +2559,8 @@ function applyHeaderConfig() {
   set("hdr-verse-ref", c.verseRef);
   set("hdr-leader", c.leaderName);
   set("hdr-vice", c.viceName);
+  const viceRow = document.getElementById("hdr-vice-row");
+  if (viceRow) viceRow.style.display = (c.viceName || "").trim() ? "" : "none";
   const banner = document.getElementById("hdr-banner");
   if (banner) banner.setAttribute("aria-label", `${c.yearScript} ${c.yearShout} ${c.year} — ${c.verseTitle} (${c.verseRef})`);
   document.title = `${c.churchName} — Agenda`;
@@ -3319,6 +3337,11 @@ function initFirestoreListeners() {
     onSnapshot(doc(fbDb, "config", "site"), (snap) => {
       state.siteConfig = (snap.exists() && snap.data()) ? snap.data() : {};
       applyHeaderConfig();
+      // Guarda os dirigentes no aparelho: na próxima abertura o cabeçalho já nasce certo
+      try {
+        const cc = getSiteConfig();
+        localStorage.setItem("advec_leaders", JSON.stringify({ l: cc.leaderName, v: cc.viceName }));
+      } catch (_) {}
       render();
     }, (err) => {
       // Falha graciosa: o cabeçalho usa os valores padrão. Sem toast para não
@@ -5508,51 +5531,23 @@ function renderSettingsModal() {
   } else if (tab === "header" && isAdminUser()) {
     const c = getSiteConfig();
     bodyHtml = `
-      <p class="settings-hint">Edite a identidade exibida no <strong>cabeçalho</strong> (e usada na Programação Semanal). Disponível apenas para administradores. As mudanças valem para todos os usuários.</p>
+      <p class="settings-hint">Atualize os <strong>dirigentes</strong> exibidos no cabeçalho (e na Programação Semanal). Disponível apenas para administradores. As mudanças valem para todos os usuários. O tema do ano (<strong>${escapeHtml(c.yearScript)} ${escapeHtml(c.yearShout)} ${escapeHtml(c.year)}</strong>) já faz parte da agenda.</p>
       <div class="header-config-grid">
-        <div class="field">
-          <label class="field-label" for="cfg-churchName">Nome da igreja</label>
-          <input id="cfg-churchName" class="input" type="text" value="${escapeHtml(c.churchName)}" placeholder="Ex: ADVEC Sobradinho">
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label class="field-label" for="cfg-year">Ano</label>
-            <input id="cfg-year" class="input" type="text" value="${escapeHtml(c.year)}" placeholder="Ex: 2026">
-          </div>
-          <div class="field">
-            <label class="field-label" for="cfg-yearScript">Subtítulo do ano (cursivo)</label>
-            <input id="cfg-yearScript" class="input" type="text" value="${escapeHtml(c.yearScript)}" placeholder='Ex: Ano da'>
-          </div>
-        </div>
-        <div class="field">
-          <label class="field-label" for="cfg-yearShout">Tema do ano (destaque)</label>
-          <input id="cfg-yearShout" class="input" type="text" value="${escapeHtml(c.yearShout)}" placeholder="Ex: ORAÇÃO">
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label class="field-label" for="cfg-verseTitle">Texto do versículo</label>
-            <input id="cfg-verseTitle" class="input" type="text" value="${escapeHtml(c.verseTitle)}" placeholder="Ex: ORAI SEM CESSAR">
-          </div>
-          <div class="field">
-            <label class="field-label" for="cfg-verseRef">Referência</label>
-            <input id="cfg-verseRef" class="input" type="text" value="${escapeHtml(c.verseRef)}" placeholder="Ex: 1 TS. 5:17">
-          </div>
-        </div>
         <div class="field-row">
           <div class="field">
             <label class="field-label" for="cfg-leaderName">Pastor dirigente</label>
-            <input id="cfg-leaderName" class="input" type="text" value="${escapeHtml(c.leaderName)}" placeholder="Ex: Pr. Márcio Nascimento">
+            <input id="cfg-leaderName" class="input" type="text" value="${escapeHtml(c.leaderName)}" placeholder="Ex: Pr. Willian Borges">
           </div>
           <div class="field">
-            <label class="field-label" for="cfg-viceName">Vice dirigente</label>
-            <input id="cfg-viceName" class="input" type="text" value="${escapeHtml(c.viceName)}" placeholder="Ex: Dc. Willian Borges">
+            <label class="field-label" for="cfg-viceName">Vice dirigente (opcional)</label>
+            <input id="cfg-viceName" class="input" type="text" value="${escapeHtml(c.viceName)}" placeholder="Deixe em branco se não houver">
           </div>
         </div>
       </div>
       <div class="settings-add-row" style="justify-content: flex-end; gap: 10px;">
         <button id="cfg-save-btn" class="btn btn-primary">
           <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-          Salvar cabeçalho
+          Salvar dirigentes
         </button>
       </div>
     `;
@@ -5878,7 +5873,7 @@ function renderSettingsModal() {
     <button class="settings-tab ${tab === 'periods' ? 'active' : ''}" data-settings-tab="periods">Períodos Especiais</button>
     <button class="settings-tab ${tab === 'notices' ? 'active' : ''}" data-settings-tab="notices">Avisos do Mês</button>
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'users' ? 'active' : ''}" data-settings-tab="users">Usuários</button>` : ''}
-    ${isAdminUser() ? `<button class="settings-tab ${tab === 'header' ? 'active' : ''}" data-settings-tab="header">Cabeçalho</button>` : ''}
+    ${isAdminUser() ? `<button class="settings-tab ${tab === 'header' ? 'active' : ''}" data-settings-tab="header">Dirigentes</button>` : ''}
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'recurring' ? 'active' : ''}" data-settings-tab="recurring">Cultos Fixos</button>` : ''}
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'series' ? 'active' : ''}" data-settings-tab="series">Eventos Recorrentes</button>` : ''}
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'backup' ? 'active' : ''}" data-settings-tab="backup">Backup</button>` : ''}
@@ -6394,17 +6389,11 @@ function bindSettingsHandlers() {
   // ── Aba Cabeçalho: salvar / restaurar (admin-only) ──
   $("#cfg-save-btn")?.addEventListener("click", async () => {
     const data = {
-      churchName: $("#cfg-churchName")?.value.trim() || SITE_CONFIG_DEFAULTS.churchName,
-      year:       $("#cfg-year")?.value.trim() || "",
-      yearScript: $("#cfg-yearScript")?.value.trim() || "",
-      yearShout:  $("#cfg-yearShout")?.value.trim() || "",
-      verseTitle: $("#cfg-verseTitle")?.value.trim() || "",
-      verseRef:   $("#cfg-verseRef")?.value.trim() || "",
-      leaderName: $("#cfg-leaderName")?.value.trim() || "",
+      leaderName: $("#cfg-leaderName")?.value.trim() || SITE_CONFIG_DEFAULTS.leaderName,
       viceName:   $("#cfg-viceName")?.value.trim() || "",
     };
     const ok = await saveSiteConfig(data);
-    if (ok) showToast("Cabeçalho atualizado", "success");
+    if (ok) showToast("Dirigentes atualizados", "success");
   });
 
   // ── Aba Cultos Fixos: aplicar / desfazer mudança de dia (admin-only) ──
@@ -7880,7 +7869,7 @@ function buildWeeklyProgramHtml() {
   ${proximasSemanasHtml}
 
   <div class="footer">
-    Gerado em ${new Date().toLocaleString("pt-BR")} · ${escapeHtml(getSiteConfig().churchName)} — ${escapeHtml(getSiteConfig().leaderName)} (Dirigente) · ${escapeHtml(getSiteConfig().viceName)} (Vice)
+    Gerado em ${new Date().toLocaleString("pt-BR")} · ${escapeHtml(getSiteConfig().churchName)} — ${escapeHtml(getSiteConfig().leaderName)} (Dirigente)${getSiteConfig().viceName ? ` · ${escapeHtml(getSiteConfig().viceName)} (Vice)` : ""}
   </div>
 </body>
 </html>`;
