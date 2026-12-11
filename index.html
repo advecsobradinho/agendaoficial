@@ -1495,6 +1495,63 @@ main {
 }
 .event-card-actions .delete-confirm:hover { background: #8C443F; color: #FFFDF7; }
 
+/* Gabinete pastoral */
+.gab-section {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(20,50,64,.05); border: 1px solid rgba(20,50,64,.16);
+}
+.gab-section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.gab-section-title {
+  display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700;
+  letter-spacing: .6px; text-transform: uppercase; color: var(--navy-deep);
+}
+.gab-section-title svg { width: 14px; height: 14px; }
+.gab-add-btn {
+  padding: 5px 10px; border-radius: 7px; background: var(--navy-deep); color: #FFFDF7;
+  font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap;
+}
+.gab-add-btn:hover { background: var(--navy); }
+.gab-empty { font-size: 12px; color: var(--muted); padding: 2px 0 4px; }
+.gab-item {
+  display: flex; align-items: flex-start; gap: 10px; padding: 8px 0;
+  border-top: 1px dashed rgba(20,50,64,.18);
+}
+.gab-item:first-of-type { border-top: 0; }
+.gab-time {
+  flex-shrink: 0; min-width: 46px; font-weight: 700; font-size: 13px; color: var(--navy-deep);
+  font-variant-numeric: tabular-nums;
+}
+.gab-main { flex: 1; min-width: 0; }
+.gab-person { font-weight: 600; font-size: 13.5px; color: var(--ink); overflow-wrap: anywhere; }
+.gab-sub { font-size: 12px; color: var(--ink-soft); margin-top: 1px; }
+.gab-notes { font-size: 12px; color: var(--muted); margin-top: 3px; white-space: pre-line; overflow-wrap: anywhere; }
+.gab-actions { display: flex; gap: 4px; flex-shrink: 0; }
+.gab-icon-btn {
+  width: 28px; height: 28px; border-radius: 7px; display: inline-flex; align-items: center; justify-content: center;
+  background: #fff; border: 1px solid var(--line); color: var(--ink-soft); cursor: pointer;
+}
+.gab-icon-btn:hover { border-color: var(--navy-deep); color: var(--navy-deep); }
+.gab-icon-btn.danger:hover { border-color: var(--rose); color: var(--rose); }
+.gab-icon-btn svg { width: 14px; height: 14px; }
+/* Ícone no calendário (mês) */
+.day-gab {
+  display: inline-flex; align-items: center; justify-content: center; gap: 2px;
+  min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px;
+  background: var(--navy-deep); color: var(--gold-light); font-size: 10px; font-weight: 700;
+}
+.day-gab svg { width: 11px; height: 11px; }
+.day-gab-lines { display: none; }
+@media (min-width: 1024px) {
+  .day-gab-lines { display: flex; flex-direction: column; gap: 2px; margin-top: 3px; }
+  .gab-line {
+    display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 600; line-height: 1.25;
+    padding: 2px 5px; border-radius: 4px; color: var(--navy-deep);
+    background: rgba(20,50,64,.10); border-left: 3px solid var(--navy-deep);
+    overflow: hidden; white-space: nowrap; text-overflow: ellipsis; text-align: left;
+  }
+  .gab-line svg { width: 10px; height: 10px; flex-shrink: 0; }
+}
+
 /* Eventos fixos cancelados — restaurar */
 .cancelled-box {
   margin-top: 10px; padding: 10px 12px; border: 1px dashed var(--rose);
@@ -2440,6 +2497,7 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
 
 <div id="day-modal-container"></div>
 <div id="event-modal-container"></div>
+<div id="gab-modal-container"></div>
 <div id="settings-modal-container"></div>
 <div id="toast-container"></div>
 
@@ -2608,6 +2666,51 @@ const RECURRING_RULES_DEFAULTS = [
   { id: "mv20261006vitoria",    templateId: "seg_vit_2000",        weekday: 4, from: "2026-10-06" },
   { id: "mv20261006santaceia",  templateId: "qua_santaceia_2000",  weekday: 2, from: "2026-10-06" },
 ];
+
+// ESTRUTURA OFICIAL 2027 (vale a partir de 01/01/2027) — aplicada com 1 clique na aba
+// "Cultos Fixos" (admin). O que muda no código é só o domingo de Santa Ceia (ver
+// getRecurringEventsForDate); os dias da semana abaixo são regras gravadas no banco:
+//   • Culto da Vitória ........ toda quinta (já é quinta desde 06/10/2026 → nada a mudar)
+//   • Culto da Palavra ........ deixa de existir. Começa em 10/01/2027 para MANTER como
+//                               está a semana de 04 a 09/01/2027.
+//   • Santa Ceia (3ª do mês) .. passa para a 3ª quinta, a partir de 01/01/2027
+//   • Encontro de Crescimento das Vitoriosas: sem dia definido (será cadastrado depois)
+const OFFICIAL_2027_FROM = "2027-01-01";
+const OFFICIAL_2027_WANTED = [
+  { id: "of2027vitoria",    templateId: "seg_vit_2000",       weekday: 4,    from: "2027-01-01" },
+  { id: "of2027palavra",    templateId: "qua_palavra_2000",   weekday: null, from: "2027-01-10" },
+  { id: "of2027santaceia",  templateId: "qua_santaceia_2000", weekday: 4,    from: "2027-01-01" },
+];
+// Dia efetivo de um culto olhando só uma lista de regras (-1 = não acontece)
+function dowFromRuleList(list, templateId, nativeDow, dateStr) {
+  let best = null;
+  for (const r of list) {
+    if (!r || r.templateId !== templateId || !r.from || r.from > dateStr) continue;
+    if (!best || r.from > best.from) best = r;
+  }
+  if (!best) return nativeDow;
+  return (best.weekday === null || best.weekday === undefined) ? -1 : Number(best.weekday);
+}
+// O que falta aplicar para a lista de regras atual ficar com a estrutura oficial 2027
+function official2027Plan() {
+  const rules = getRecurringRules();
+  const remove = [];
+  const add = [];
+  for (const w of OFFICIAL_2027_WANTED) {
+    const sameRule = (r) => r.templateId === w.templateId && r.from === w.from
+      && ((r.weekday === null || r.weekday === undefined) ? null : Number(r.weekday)) === w.weekday;
+    const exact = rules.some(sameRule);
+    // regras salvas deste culto que começam em/depois de 01/01/2027 e atrapalham a oficial
+    rules.filter(r => r.templateId === w.templateId && r.from >= OFFICIAL_2027_FROM && !sameRule(r))
+         .forEach(r => remove.push(r.id));
+    if (exact) continue;
+    const remaining = rules.filter(r => !remove.includes(r.id));
+    const meta = MOVABLE_RECURRING.find(x => x.templateId === w.templateId);
+    const target = w.weekday === null ? -1 : w.weekday;
+    if (dowFromRuleList(remaining, w.templateId, meta.nativeDow, w.from) !== target) add.push({ ...w });
+  }
+  return { remove, add, applied: remove.length === 0 && add.length === 0 };
+}
 
 // Regras em vigor: o que estiver salvo no Firestore ou, na falta, os padrões.
 function getRecurringRules() {
@@ -2866,7 +2969,12 @@ function getRecurringEventsForDate(dateStr) {
       }
     } else {
       // A partir de 17/05
-      if (isSantaCeia) {
+      if (isSantaCeia && dateStr >= OFFICIAL_2027_FROM) {
+        // 🆕 A partir de 01/01/2027: Santa Ceia só no culto da manhã (9h30, sem EDP);
+        // a noite é Culto de Celebração às 18h30.
+        events.push(template("dom_sc_1000",  "Santa Ceia (Transmissão)", "09:30", "SANTA_CEIA", ["preacher"], { preacher: "Pr. Silas Malafaia" }));
+        events.push(template("dom_cel_1830", "Culto de Celebração – Noite", "18:30", "CULTOS", ["preacher"]));
+      } else if (isSantaCeia) {
         // Primeiro domingo do mês (ou 2º se 1º é dia 01) — Santa Ceia
         events.push(template("dom_edp_0900", "EDP", "09:00", "CULTOS", ["professor"]));
         events.push(template("dom_sc_1000",  "Santa Ceia (Transmissão)", "09:30", "SANTA_CEIA", ["preacher"], { preacher: "Pr. Silas Malafaia" }));
@@ -2902,8 +3010,9 @@ function getRecurringEventsForDate(dateStr) {
   // Dia original: Vitória=segunda, Palavra=quarta, Vitoriosas=quinta.
   // A partir de 06/10/2026 (regra padrão): Palavra=terça, Vitoriosas=quarta, Vitória=quinta.
 
-  // Culto da Vitória (original: segunda)
-  if (occursOnDate("seg_vit_2000", 1, dateStr, dow)) {
+  // Culto da Vitória (original: segunda). No dia da Santa Ceia mensal ele não acontece
+  // (ex.: 2027, com os dois na quinta — a Santa Ceia ocupa o lugar do culto da noite).
+  if (occursOnDate("seg_vit_2000", 1, dateStr, dow) && !isSantaCeiaDay) {
     events.push(template("seg_vit_2000", "Culto da Vitória", "20:00", "CULTOS", ["preacher"]));
   }
 
@@ -2919,8 +3028,13 @@ function getRecurringEventsForDate(dateStr) {
     events.push(template("qui_vitoriosas_2000", "Encontro de Crescimento das Vitoriosas", "20:00", "VITORIOSAS", ["preacher"]));
   }
 
-  // ─── QUINTA após a Santa Ceia da 3ª quarta → Santa Ceia Regional (BSB) ───
-  if (dow === 4 && isThursdayAfterSantaCeia(date)) {
+  // ─── Santa Ceia Regional (BSB) ───
+  // Até 31/12/2026: quinta após a 3ª quarta. A partir de 01/01/2027: 3ª TERÇA do mês
+  // (a Santa Ceia local passou para a 3ª quinta).
+  const isRegionalDay = dateStr >= OFFICIAL_2027_FROM
+    ? (dow === 2 && date.getDate() >= 15 && date.getDate() <= 21)
+    : (dow === 4 && isThursdayAfterSantaCeia(date));
+  if (isRegionalDay) {
     events.push(template(
       "qui_sc_regional_2000", "Santa Ceia Regional", "20:00", "ADVEC_BSB",
       ["preacher"], { location: "Advec Brasília", preacher: "Pr. Cesar Carreira" }
@@ -2963,8 +3077,8 @@ function isThirdWednesday(date) {
 }
 
 // Quinta-feira imediatamente após a 3ª QUARTA do mês (Santa Ceia Regional de BSB).
-// ⚠️ Continua ancorada na 3ª quarta de propósito: é um evento da Advec Brasília e
-// não acompanhou a mudança da Santa Ceia local para a 3ª terça.
+// ⚠️ Esta regra vale só até 31/12/2026 (ancorada na 3ª quarta de propósito: é um evento da
+// Advec Brasília). A partir de 01/01/2027 a Regional é na 3ª terça (ver getRecurringEventsForDate).
 // (nome histórico mantido para não quebrar referências)
 // Quinta-feira imediatamente após a Santa Ceia da 3ª quarta-feira
 // (a quarta da véspera é a 3ª quarta do mês). Cai sempre entre os dias 16 e 22,
@@ -3000,6 +3114,8 @@ function isSantaCeiaSunday(date) {
 // ════════════════════════════════════════════════════════════════════════════
 const state = {
   manualEvents: [],            // eventos cadastrados livremente
+  gabinetes: [],               // agendamentos de gabinete pastoral (coleção privada "gabinetes"; só quem tem permissão recebe)
+  editingGab: null,            // { mode: "new"|"edit", id?, date, time, person, pastor, notes }
   recurringOverrides: {},      // { slotId: { preacher?, professor?, lesson?, location?, notes? } }
   cancelledRecurring: new Set(), // slotIds dos recorrentes cancelados
   viewMode: "month",           // "month" | "week"
@@ -3063,6 +3179,16 @@ function canEdit() {
 function isAdminUser() {
   return state.auth.userDoc?.role === "admin";
 }
+// Gabinetes pastorais: permissão própria por usuário (campo "gabinetes" no doc do usuário):
+// "none" (não visualiza) | "view" (visualiza) | "edit" (edita). Admin sempre edita.
+function gabLevel() {
+  const d = state.auth.userDoc;
+  if (!d || !d.approved || d.role === "pending") return "none";
+  if (d.role === "admin") return "edit";
+  return (d.gabinetes === "edit" || d.gabinetes === "view") ? d.gabinetes : "none";
+}
+function canViewGab() { return gabLevel() !== "none"; }
+function canEditGab() { return gabLevel() === "edit"; }
 
 onAuthStateChanged(fbAuth, async (user) => {
   if (!user) {
@@ -3073,6 +3199,8 @@ onAuthStateChanged(fbAuth, async (user) => {
     firestoreUnsubscribers.forEach(u => { try { u(); } catch (_) {} });
     firestoreUnsubscribers = [];
     state.manualEvents = [];
+    state.gabinetes = [];
+    state.editingGab = null;
     state.recurringOverrides = {};
     state.cancelledRecurring = new Set();
     state.people = [];
@@ -3329,6 +3457,19 @@ function initFirestoreListeners() {
       render();
     }, errOnSnapshot("specialPeriods"))
   );
+
+  // Gabinetes pastorais — só para quem tem permissão (visualiza/edita); coleção privada
+  if (canViewGab()) {
+    firestoreUnsubscribers.push(
+      onSnapshot(collection(fbDb, "gabinetes"), (snap) => {
+        state.gabinetes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        render();
+      }, (err) => {
+        console.error("Erro no listener gabinetes:", err);
+        showToast("Gabinetes: sem acesso. O administrador precisa publicar a regra \"gabinetes\" no Firebase.", "error");
+      })
+    );
+  }
 
   // Identidade / cabeçalho (config/site) — editável pelo admin
   firestoreUnsubscribers.push(
@@ -4152,7 +4293,7 @@ async function updateRecurringOverride(slotId, data) {
 // 🔑 ADMIN: replica descrição (title) e horário (time) de um evento recorrente
 // para ESTA e TODAS as próximas ocorrências do mesmo template, a partir de hoje.
 // Varre o calendário dia a dia e, para cada data que gera aquele templateId, grava
-// um override com {title, time}. Outras infos (pregador, etc.) NÃO são tocadas aqui.
+// um override com {title, time} e, se pedido, {preacher}. Lição, observações etc. NÃO são tocadas.
 async function applyRecurringToFuture(editing, fields) {
   if (!isAdminUser()) { showToast("Só admin pode replicar", "error"); return; }
   const templateId = editing.templateId;
@@ -4162,6 +4303,7 @@ async function applyRecurringToFuture(editing, fields) {
   const patch = {};
   if (fields.title !== undefined && fields.title !== "") patch.title = fields.title;
   if (fields.time) patch.time = fields.time;
+  if (fields.preacher) patch.preacher = fields.preacher;
   if (Object.keys(patch).length === 0) return;
 
   // Janela: de hoje (ou da data do evento, o que vier primeiro) até o fim do ano seguinte.
@@ -4187,13 +4329,12 @@ async function applyRecurringToFuture(editing, fields) {
     showToast(`Replicando para ${targets.length} ocorrências…`, "success");
     await Promise.all(targets.map(sid =>
       setDoc(doc(fbDb, "overrides", sid), {
-        ...(state.recurringOverrides[sid] || {}),
-        ...patch,
+        ...patch,   // merge:true já preserva o resto; não reenviar valores antigos (evita sobrescrever o que for salvo junto)
         updatedAt: serverTimestamp(),
         updatedBy: state.auth.user?.uid || null,
       }, { merge: true })
     ));
-    showToast(`Aplicado em ${targets.length} ocorrências`, "success");
+    showToast(`Aplicado em ${targets.length} ocorrências${patch.preacher ? ` (pregador(a): ${patch.preacher})` : ""}`, "success");
   } catch (err) {
     showToast("Erro ao replicar: " + err.message, "error");
   }
@@ -4295,6 +4436,16 @@ async function setUserRole(uid, role) {
     await loadUsersList();
     render();
     showToast("Permissão alterada", "success");
+  } catch (err) { showToast("Erro: " + err.message, "error"); }
+}
+async function setUserGabinetes(uid, level) {
+  if (!isAdminUser()) return;
+  if (!["none", "view", "edit"].includes(level)) return;
+  try {
+    await updateDoc(doc(fbDb, "users", uid), { gabinetes: level });
+    await loadUsersList();
+    render();
+    showToast("Acesso aos gabinetes atualizado (vale no próximo acesso do usuário)", "success");
   } catch (err) { showToast("Erro: " + err.message, "error"); }
 }
 async function setUserApproval(uid, approved) {
@@ -4594,6 +4745,7 @@ function renderCalendar() {
   container.innerHTML = days.map((day) => {
     const isInactive = day.dateStr < AGENDA_START;
     const evs = isInactive ? [] : applyFilters(getEventsForDate(day.dateStr), day.dateStr);
+    const gabs = isInactive ? [] : getGabForDate(day.dateStr);
     const dow = day.date.getDay();
     const isWeekend = dow === 0 || dow === 6;
     const dayIsToday = isToday(day.date);
@@ -4660,11 +4812,13 @@ function renderCalendar() {
             <span class="day-name-full">${DAY_NAMES_MED[dow]}</span>
           </span>
           <div style="display: flex; align-items: center; gap: 6px;">
+            ${gabs.length > 0 ? `<span class="day-gab" title="Gabinete pastoral: ${gabs.length} ${gabs.length === 1 ? "atendimento" : "atendimentos"}">${GAB_ICON}${gabs.length > 1 ? gabs.length : ""}</span>` : ""}
             ${evs.length > 0 ? `<span class="day-count">${evs.length}</span>` : ""}
             <span class="day-num ${dayNumClass}">${day.date.getDate()}</span>
           </div>
         </div>
         <div class="day-events">${eventsHtml}${moreHtml}</div>
+        ${gabs.length > 0 ? `<div class="day-gab-lines">${gabs.slice(0, 3).map(g => `<div class="gab-line" title="Gabinete — ${escapeHtml(g.person || "")}">${GAB_ICON}<span>${g.time ? escapeHtml(formatTime(g.time)) + " " : ""}${escapeHtml(g.person || "Gabinete")}</span></div>`).join("")}${gabs.length > 3 ? `<div class="gab-line"><span>+ ${gabs.length - 3} gabinete${gabs.length - 3 > 1 ? "s" : ""}</span></div>` : ""}</div>` : ""}
         <div class="dots">${dotsHtml}</div>
         ${periodsHtml}
       </button>
@@ -4742,6 +4896,7 @@ function renderWeekView(customDates) {
         </header>
         <div class="week-day-body">
           ${bodyHtml}
+          ${isInactive ? "" : gabSectionHtml(day.dateStr)}
           ${isInactive ? "" : cancelledBoxHtml(day.dateStr)}
           ${addBtn}
           ${periodsHtml}
@@ -4751,6 +4906,7 @@ function renderWeekView(customDates) {
   }).join("");
 
   bindRestoreHandlers(container);
+  bindGabHandlers(container);
 
   // Bindings do botão "Adicionar evento" de cada dia
   container.querySelectorAll("[data-add-date]").forEach((el) => {
@@ -4922,7 +5078,7 @@ function renderDayModal() {
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
           </button>
         </div>
-        <div class="modal-body">${eventsHtml}${cancelledBoxHtml(state.selectedDay)}</div>
+        <div class="modal-body">${eventsHtml}${gabSectionHtml(state.selectedDay)}${cancelledBoxHtml(state.selectedDay)}</div>
         <div class="modal-footer">
           ${canEdit() ? `<button id="add-event-day" class="btn btn-primary">
             <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M12 5v14"/></svg>
@@ -4947,6 +5103,7 @@ function renderDayModal() {
   });
   bindEventCardHandlers($("#day-modal-container"));
   bindRestoreHandlers($("#day-modal-container"));
+  bindGabHandlers($("#day-modal-container"));
 }
 
 // ─── Eventos fixos cancelados: listar e restaurar ───
@@ -4981,6 +5138,202 @@ function bindRestoreHandlers(rootEl) {
       showToast("Evento restaurado com os parâmetros padrão", "success");
     });
   });
+}
+
+// ════════════════════════════════════════════════════════════════════════════
+// GABINETE PASTORAL — agendamento de atendimentos (privado, por permissão)
+// ════════════════════════════════════════════════════════════════════════════
+const GAB_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>`;
+
+function getGabForDate(dateStr) {
+  if (!canViewGab()) return [];
+  return state.gabinetes
+    .filter(g => g.date === dateStr)
+    .sort((a, b) => String(a.time || "").localeCompare(String(b.time || "")));
+}
+
+async function saveGab(id, data) {
+  if (!canEditGab()) { showToast("Sem permissão", "error"); return false; }
+  try {
+    if (id) {
+      await updateDoc(doc(fbDb, "gabinetes", id), { ...data, updatedAt: serverTimestamp(), updatedBy: state.auth.user?.uid || null });
+      showToast("Gabinete atualizado", "success");
+    } else {
+      await addDoc(collection(fbDb, "gabinetes"), { ...data, createdAt: serverTimestamp(), createdBy: state.auth.user?.uid || null });
+      showToast("Gabinete agendado", "success");
+    }
+    return true;
+  } catch (err) { showToast("Erro: " + err.message, "error"); return false; }
+}
+async function deleteGab(id) {
+  if (!canEditGab()) { showToast("Sem permissão", "error"); return; }
+  try {
+    await deleteDoc(doc(fbDb, "gabinetes", id));
+    showToast("Gabinete removido", "success");
+  } catch (err) { showToast("Erro: " + err.message, "error"); }
+}
+
+// Bloco "Gabinete pastoral" do dia (modal do dia e cards da semana).
+function gabSectionHtml(dateStr) {
+  if (!canViewGab()) return "";
+  const list = getGabForDate(dateStr);
+  const editable = canEditGab();
+  if (list.length === 0 && !editable) return "";
+  const items = list.map(g => `
+    <div class="gab-item">
+      <div class="gab-time">${g.time ? escapeHtml(formatTime(g.time)) : "—"}</div>
+      <div class="gab-main">
+        <div class="gab-person">${escapeHtml(g.person || "(sem nome)")}</div>
+        ${g.pastor ? `<div class="gab-sub">${escapeHtml(g.pastor)}</div>` : ""}
+        ${g.notes ? `<div class="gab-notes">${escapeHtml(g.notes)}</div>` : ""}
+      </div>
+      ${editable ? `<div class="gab-actions">
+        <button type="button" class="gab-icon-btn" data-gab-edit="${g.id}" title="Editar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+        <button type="button" class="gab-icon-btn danger" data-gab-del="${g.id}" title="Remover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+      </div>` : ""}
+    </div>`).join("");
+  return `
+    <div class="gab-section">
+      <div class="gab-section-head">
+        <div class="gab-section-title">${GAB_ICON}Gabinete pastoral${list.length ? ` · ${list.length}` : ""}</div>
+        ${editable ? `<button type="button" class="gab-add-btn" data-gab-add="${dateStr}">+ Agendar</button>` : ""}
+      </div>
+      ${list.length ? items : `<div class="gab-empty">Nenhum atendimento agendado.</div>`}
+    </div>`;
+}
+
+function bindGabHandlers(rootEl) {
+  if (!rootEl) return;
+  rootEl.querySelectorAll("[data-gab-add]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      state.editingGab = { mode: "new", date: el.dataset.gabAdd, time: "", person: "", pastor: getSiteConfig().leaderName || "", notes: "" };
+      renderGabModal();
+    });
+  });
+  rootEl.querySelectorAll("[data-gab-edit]").forEach((el) => {
+    el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const g = state.gabinetes.find(x => x.id === el.dataset.gabEdit);
+      if (!g) return;
+      state.editingGab = { mode: "edit", id: g.id, date: g.date || "", time: g.time || "", person: g.person || "", pastor: g.pastor || "", notes: g.notes || "" };
+      renderGabModal();
+    });
+  });
+  rootEl.querySelectorAll("[data-gab-del]").forEach((el) => {
+    el.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const g = state.gabinetes.find(x => x.id === el.dataset.gabDel);
+      if (!g) return;
+      if (!confirm(`Remover o gabinete de "${g.person || "sem nome"}" (${g.time ? formatTime(g.time) : "sem horário"})?`)) return;
+      await deleteGab(g.id);
+    });
+  });
+}
+
+// Pastor(a) responsável: por padrão o pastor dirigente; alternativas = pastores(as) cadastrados(as)
+// que NÃO são convidados(as). Pastor(a) = nome que começa com "Pr." / "Pra." / "Pastor" / "Pastora".
+function isPastorName(name) {
+  return /^\s*(pr|pra|pastor|pastora)(\.|\s)/i.test(String(name || ""));
+}
+function buildGabPastorOptions(currentValue) {
+  const leader = (getSiteConfig().leaderName || "").trim();
+  const current = String(currentValue || "").trim() || leader;
+  const seen = new Set();
+  const opts = [];
+  const add = (name, label) => {
+    const k = masterKey(name);
+    if (!name || seen.has(k)) return;
+    seen.add(k);
+    opts.push(`<option value="${escapeHtml(name)}" ${k === masterKey(current) ? "selected" : ""}>${escapeHtml(label || name)}</option>`);
+  };
+  if (leader) add(leader, `${leader} (pastor dirigente)`);
+  state.people
+    .filter(p => !p.isGuest && isPastorName(p.name))
+    .forEach(p => add(p.name));
+  // Valor antigo que não está na lista (ex.: cadastro mudou): mantém para não perder o registro
+  if (current && !seen.has(masterKey(current))) add(current, `${current} (fora da lista)`);
+  return opts.join("");
+}
+
+function renderGabModal() {
+  const box = $("#gab-modal-container");
+  if (!box) return;
+  const g = state.editingGab;
+  if (!g || !canEditGab()) { box.innerHTML = ""; return; }
+  const isNew = g.mode === "new";
+  const dateLabel = g.date ? parseDate(g.date).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }) : "";
+  box.innerHTML = `
+    <div class="overlay" data-close-gab-modal>
+      <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-block">
+            <div class="modal-eyebrow">Gabinete pastoral</div>
+            <div class="modal-title">${isNew ? "Agendar atendimento" : "Editar atendimento"}</div>
+            ${dateLabel ? `<div class="modal-meta" style="text-transform: capitalize;">${escapeHtml(dateLabel)}</div>` : ""}
+          </div>
+          <button class="modal-close" data-close-gab-modal>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="field-row">
+            <div class="field">
+              <label class="field-label" for="gab-date">Data</label>
+              <input id="gab-date" class="input" type="date" value="${escapeHtml(g.date)}">
+            </div>
+            <div class="field">
+              <label class="field-label" for="gab-time">Horário</label>
+              <input id="gab-time" class="input" type="time" value="${escapeHtml(g.time)}">
+            </div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="gab-person">Pessoa / família atendida</label>
+            <input id="gab-person" class="input" type="text" value="${escapeHtml(g.person)}" placeholder="Nome de quem será atendido" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="gab-pastor">Pastor(a) responsável</label>
+            <select id="gab-pastor" class="select">${buildGabPastorOptions(g.pastor)}</select>
+            <div class="field-hint" style="margin-top:6px; color: var(--muted); font-size: 12px;">Padrão: pastor dirigente. Para trocar, a lista mostra apenas pastores(as) cadastrados(as), sem convidados(as).</div>
+          </div>
+          <div class="field">
+            <label class="field-label" for="gab-notes">Observações (privadas)</label>
+            <textarea id="gab-notes" class="textarea" placeholder="Assunto, lembretes... Só quem tem acesso a gabinetes vê.">${escapeHtml(g.notes)}</textarea>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-gab-modal>Cancelar</button>
+          <button id="gab-save" class="btn btn-primary">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            ${isNew ? "Agendar" : "Salvar"}
+          </button>
+        </div>
+      </div>
+    </div>`;
+
+  box.querySelectorAll("[data-close-gab-modal]").forEach((el) => {
+    el.addEventListener("click", () => { state.editingGab = null; renderGabModal(); });
+  });
+  $("#gab-save")?.addEventListener("click", async () => {
+    const data = {
+      date:   $("#gab-date").value,
+      time:   $("#gab-time").value,
+      person: $("#gab-person").value.trim(),
+      pastor: $("#gab-pastor").value.trim(),
+      notes:  $("#gab-notes").value.trim(),
+    };
+    if (!data.date) { showToast("Informe a data", "error"); return; }
+    if (!data.time) { showToast("Informe o horário", "error"); return; }
+    if (!data.person) { showToast("Informe quem será atendido", "error"); return; }
+    const btn = $("#gab-save"); if (btn) btn.disabled = true;
+    const ok = await saveGab(g.mode === "edit" ? g.id : null, data);
+    if (ok) {
+      state.editingGab = null;
+      renderGabModal();
+      if (state.selectedDay) renderDayModal();
+    } else if (btn) btn.disabled = false;
+  });
+  setTimeout(() => $("#gab-time")?.focus(), 30);
 }
 
 // ─── Helpers compartilhados de card de evento (usados em day modal e week view) ───
@@ -5624,6 +5977,28 @@ function renderSettingsModal() {
         </p>
       </div>
 
+      ${(() => {
+        const plan = official2027Plan();
+        const lines = [
+          "<strong>Culto da Vitória:</strong> toda quinta",
+          "<strong>Culto da Palavra:</strong> deixa de existir (semana de 04 a 09/01/2027 mantida como está; encerra a partir de 10/01)",
+          "<strong>Santa Ceia (3ª do mês):</strong> 3ª quinta do mês",
+          "<strong>Santa Ceia de domingo:</strong> só o culto da manhã, 9h30 (sem EDP); à noite, Culto de Celebração 18h30 <em style=\"color: var(--muted);\">(já automático a partir de 01/01/2027)</em>",
+          "<strong>Encontro de Crescimento das Vitoriosas:</strong> sem dia definido — será cadastrado depois",
+        ].map(t => `<div class="settings-hint" style="margin: 3px 0;">• ${t}</div>`).join("");
+        return `
+      <div style="margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--navy-deep); border-radius: 12px; background: rgba(20,50,64,.04);">
+        <h4 style="margin: 0 0 6px; font-family: 'Fraunces', serif; color: var(--navy-deep);">Estrutura oficial de 2027 · a partir de 01/01/2027</h4>
+        ${lines}
+        <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+          ${plan.applied
+            ? `<span class="settings-hint" style="margin: 0; color: #1B5E20; font-weight: 600;">✔ Já aplicada: os cultos semanais seguem esta estrutura.</span>`
+            : `<span class="settings-hint" style="margin: 0;">Falta aplicar: ${plan.add.length} mudança(s) nova(s)${plan.remove.length ? ` e ${plan.remove.length} ajuste(s) de regra antiga` : ""}. Nada é apagado e dá para desfazer na lista abaixo.</span>
+               <button id="rr-official-2027" class="btn btn-primary">Aplicar estrutura 2027</button>`}
+        </div>
+      </div>`;
+      })()}
+
       <h4 style="margin: 0 0 8px; font-family: 'Fraunces', serif; color: var(--navy-deep);">Como está hoje</h4>
       <div class="settings-list">${statusItems}</div>
       ${usingDefaultRecurringRules() ? `<p class="settings-hint" style="margin-top: 6px;"><em>As mudanças abaixo ainda são as que vieram configuradas no sistema. Ao salvar qualquer alteração aqui, elas passam a ficar guardadas no banco.</em></p>` : ``}
@@ -5912,13 +6287,20 @@ function userItemHtml(u) {
   const roleBadge = `<span class="user-list-role-badge" style="${roleColors[u.role] || ''}">${escapeHtml(ROLE_LABELS[u.role] || u.role)}</span>`;
 
   return `
-    <div class="settings-item">
+    <div class="settings-item" style="flex-wrap: wrap;">
       <div class="user-avatar" style="width:32px;height:32px;font-size:13px;">${escapeHtml(initials)}</div>
       <div style="flex:1; min-width: 0;">
         <div style="font-weight: 600; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(u.displayName || u.email)} ${isMe ? '<em style="color: var(--gold); font-size:11px; font-weight: 700;">(você)</em>' : ''}</div>
         <div style="font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${escapeHtml(u.email || "—")}</div>
       </div>
       ${roleBadge}
+      <select class="user-gab-select" data-user-uid="${u.uid}" ${(u.role === 'admin' || u.role === 'pending') ? 'disabled' : ''} title="Acesso aos gabinetes pastorais" style="padding:6px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); font-size: 12px;">
+        ${u.role === 'admin'
+          ? `<option selected>Gabinetes: edita (admin)</option>`
+          : `<option value="none" ${(u.gabinetes !== 'view' && u.gabinetes !== 'edit') ? 'selected' : ''}>Gabinetes: não visualiza</option>
+             <option value="view" ${u.gabinetes === 'view' ? 'selected' : ''}>Gabinetes: visualiza</option>
+             <option value="edit" ${u.gabinetes === 'edit' ? 'selected' : ''}>Gabinetes: edita</option>`}
+      </select>
       <select class="user-role-select" data-user-uid="${u.uid}" ${isMe ? 'disabled' : ''} style="padding:6px 8px; border-radius: 7px; border: 1px solid var(--line); background: var(--paper); font-size: 12px;">
         <option value="pending" ${u.role === 'pending' ? 'selected' : ''}>Pendente</option>
         <option value="viewer" ${u.role === 'viewer' ? 'selected' : ''}>Somente leitura</option>
@@ -6080,6 +6462,12 @@ function bindSettingsHandlers() {
     el.addEventListener("change", async (ev) => {
       const uid = el.dataset.userUid;
       await setUserRole(uid, ev.target.value);
+      renderSettingsModal();
+    });
+  });
+  container.querySelectorAll(".user-gab-select").forEach(el => {
+    el.addEventListener("change", async (ev) => {
+      await setUserGabinetes(el.dataset.userUid, ev.target.value);
       renderSettingsModal();
     });
   });
@@ -6394,6 +6782,34 @@ function bindSettingsHandlers() {
     if (ok) showToast("Dirigentes atualizados", "success");
   });
 
+  // ── Aba Cultos Fixos: aplicar a estrutura oficial 2027 (admin-only) ──
+  $("#rr-official-2027")?.addEventListener("click", async () => {
+    if (!isAdminUser()) { showToast("Acesso restrito a administradores", "error"); return; }
+    const plan = official2027Plan();
+    if (plan.applied) { showToast("A estrutura 2027 já está aplicada", "success"); return; }
+    const rules = getRecurringRules();
+    const linhas = [
+      ...plan.remove.map(id => {
+        const r = rules.find(x => x.id === id);
+        const m = r && MOVABLE_RECURRING.find(x => x.templateId === r.templateId);
+        return `• ajusta a regra antiga de ${m ? m.label : (r ? r.templateId : id)} (a partir de ${r ? brDate(r.from) : "?"})`;
+      }),
+      ...plan.add.map(r => {
+        const m = MOVABLE_RECURRING.find(x => x.templateId === r.templateId);
+        return r.weekday === null
+          ? `• ${m.label}: deixa de acontecer a partir de ${brDate(r.from)}`
+          : `• ${m.label}: passa a ser ${dowPhrase(r.weekday, m.monthly)} a partir de ${brDate(r.from)}`;
+      }),
+    ].join("\n");
+    if (!confirm(`Aplicar a estrutura oficial de 2027?\n\n${linhas}\n\nNada é apagado e dá para desfazer na lista "Mudanças cadastradas".`)) return;
+    const btn = $("#rr-official-2027");
+    if (btn) { btn.disabled = true; btn.textContent = "Aplicando…"; }
+    const ok = await saveRecurringRules([...rules.filter(r => !plan.remove.includes(r.id)), ...plan.add]);
+    if (ok) {
+      showToast("Estrutura de 2027 aplicada", "success");
+    } else if (btn) { btn.disabled = false; btn.textContent = "Aplicar estrutura 2027"; }
+  });
+
   // ── Aba Cultos Fixos: aplicar / desfazer mudança de dia (admin-only) ──
   $("#rr-apply-btn")?.addEventListener("click", async () => {
     if (!isAdminUser()) { showToast("Acesso restrito a administradores", "error"); return; }
@@ -6686,13 +7102,13 @@ function bindSettingsHandlers() {
 // Todas as coleções entram no export (para registro completo).
 const BACKUP_COLLECTIONS = [
   "events", "overrides", "cancelled", "people", "locations",
-  "ministryLabels", "customMinistries", "monthlyNotices", "specialPeriods", "config", "users"
+  "ministryLabels", "customMinistries", "monthlyNotices", "specialPeriods", "gabinetes", "config", "users"
 ];
 
 // "users" NÃO é restaurado para evitar lockout do admin e overwrite de roles atuais.
 const BACKUP_RESTORABLE = [
   "events", "overrides", "cancelled", "people", "locations",
-  "ministryLabels", "customMinistries", "monthlyNotices", "specialPeriods", "config"
+  "ministryLabels", "customMinistries", "monthlyNotices", "specialPeriods", "gabinetes", "config"
 ];
 
 // Converte Firestore Timestamps (que vêm como objetos { seconds, nanoseconds })
@@ -7227,11 +7643,18 @@ function renderEventModal() {
           ${(isRecurring && isAdminUser()) ? `
           <div class="field" style="border-top: 2px solid var(--gold); padding-top: 14px; margin-top: 4px; background: rgba(201,161,74,0.06); border-radius: 10px; padding: 14px;">
             <label class="field-checkbox" style="cursor: pointer; display: flex; align-items: flex-start; gap: 10px;">
-              <input id="ev-apply-future" type="checkbox">
+              <input id="ev-apply-future" type="checkbox" onchange="var pc=document.getElementById('ev-apply-preacher'); pc.disabled=!this.checked; if(!this.checked){pc.checked=false;} document.getElementById('ev-apply-preacher-wrap').style.opacity=this.checked?'1':'0.55';">
               <span><strong>🔑 Aplicar nesta e nas próximas ocorrências</strong><br>
-                <span style="color: var(--muted); font-size: 12px;">Apenas administrador. Replica a <strong>descrição</strong> e o <strong>horário</strong> deste evento para todas as próximas datas iguais (mesmo culto), a partir de hoje. Útil quando um horário fixo muda de vez. As demais informações (pregador, lição, etc.) continuam sendo salvas só nesta data.</span>
+                <span style="color: var(--muted); font-size: 12px;">Apenas administrador. Replica a <strong>descrição</strong> e o <strong>horário</strong> deste evento para todas as próximas datas iguais (mesmo culto), a partir de hoje. Útil quando um horário fixo muda de vez. As demais informações (lição, observações, etc.) continuam sendo salvas só nesta data.</span>
               </span>
             </label>
+            ${showPreacher ? `
+            <label id="ev-apply-preacher-wrap" class="field-checkbox" style="cursor: pointer; display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding-left: 26px; opacity: .55;">
+              <input id="ev-apply-preacher" type="checkbox" disabled>
+              <span><strong>Copiar também o(a) pregador(a)</strong><br>
+                <span style="color: var(--muted); font-size: 12px;">Marque junto com a opção acima. O(a) pregador(a) escolhido(a) neste evento passa a ser o(a) pregador(a) de todas as próximas datas desse culto (ex.: Santa Ceia local sempre com o mesmo pregador).</span>
+              </span>
+            </label>` : ""}
           </div>
           ` : ""}
         </div>
@@ -7374,8 +7797,14 @@ function renderEventModal() {
       if (applyFuture) {
         // 🔑 Admin: replicar APENAS descrição + horário para esta e as próximas
         // ocorrências do mesmo template (mesmo culto), a partir de hoje.
-        applyRecurringToFuture(editing, { title: data.title, time: data.time });
-        // E grava o restante (pregador, lição, etc.) só nesta data
+        const copyPreacher = !!$("#ev-apply-preacher")?.checked;
+        if (copyPreacher && !data.preacher) showToast("Escolha o(a) pregador(a) para copiar nas próximas datas.", "error");
+        applyRecurringToFuture(editing, {
+          title: data.title, time: data.time,
+          ...(copyPreacher && data.preacher ? { preacher: data.preacher } : {}),
+        });
+        // E grava o restante (pregador*, lição, etc.) só nesta data (*o pregador só vai para
+        // as próximas datas se "Copiar também o(a) pregador(a)" estiver marcado)
         updateRecurringOverride(editing.slotId, data);
       } else {
         // Atualiza override só desta ocorrência
@@ -8085,7 +8514,8 @@ attachEnterNavigation($("#search-location"));
 
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
-    if (state.editingEvent) { state.editingEvent = null; renderEventModal(); }
+    if (state.editingGab) { state.editingGab = null; renderGabModal(); }
+    else if (state.editingEvent) { state.editingEvent = null; renderEventModal(); }
     else if (state.selectedDay) { state.selectedDay = null; renderDayModal(); }
     else if (state.showSettings) { state.showSettings = false; editingItem = null; render(); }
   }
