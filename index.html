@@ -1533,6 +1533,9 @@ main {
 .gab-icon-btn:hover { border-color: var(--navy-deep); color: var(--navy-deep); }
 .gab-icon-btn.danger:hover { border-color: var(--rose); color: var(--rose); }
 .gab-icon-btn svg { width: 14px; height: 14px; }
+.gab-date { flex-shrink: 0; min-width: 86px; font-size: 12px; color: var(--ink-soft); line-height: 1.3; }
+.gab-date strong { display: block; font-size: 13px; color: var(--navy-deep); }
+.gab-list-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
 /* Ícone no calendário (mês) */
 .day-gab {
   display: inline-flex; align-items: center; justify-content: center; gap: 2px;
@@ -2388,6 +2391,10 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
       <button id="view-month-btn" class="vm-btn active" data-mode="month" role="tab" aria-selected="true">Mês</button>
       <button id="view-week-btn" class="vm-btn" data-mode="week" role="tab" aria-selected="false">Semana</button>
     </div>
+    <button id="gab-list-btn" class="btn btn-light hidden" title="Gabinetes pastorais agendados" aria-label="Gabinetes pastorais agendados">
+      <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>Gabinetes</span>
+    </button>
     <div class="toolbar-spacer"></div>
     <button id="print-weekly-btn" class="btn btn-light" title="Imprimir Programação Semanal" aria-label="Imprimir Programação Semanal">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
@@ -2497,6 +2504,7 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
 
 <div id="day-modal-container"></div>
 <div id="event-modal-container"></div>
+<div id="gab-list-container"></div>
 <div id="gab-modal-container"></div>
 <div id="settings-modal-container"></div>
 <div id="toast-container"></div>
@@ -3115,6 +3123,8 @@ function isSantaCeiaSunday(date) {
 const state = {
   manualEvents: [],            // eventos cadastrados livremente
   gabinetes: [],               // agendamentos de gabinete pastoral (coleção privada "gabinetes"; só quem tem permissão recebe)
+  gabListOpen: false,          // tela "Gabinetes" (lista de agendamentos) aberta?
+  gabListTab: "next",          // "next" (de hoje em diante) | "past" (anteriores)
   editingGab: null,            // { mode: "new"|"edit", id?, date, time, person, pastor, notes }
   recurringOverrides: {},      // { slotId: { preacher?, professor?, lesson?, location?, notes? } }
   cancelledRecurring: new Set(), // slotIds dos recorrentes cancelados
@@ -3200,6 +3210,7 @@ onAuthStateChanged(fbAuth, async (user) => {
     firestoreUnsubscribers = [];
     state.manualEvents = [];
     state.gabinetes = [];
+    state.gabListOpen = false;
     state.editingGab = null;
     state.recurringOverrides = {};
     state.cancelledRecurring = new Set();
@@ -4650,6 +4661,8 @@ function render() {
   renderLocationsDatalist();
   renderPeopleDatalist();
   renderSettingsModal();
+  $("#gab-list-btn")?.classList.toggle("hidden", !canViewGab());
+  renderGabListModal();
 
   if (showMonth) {
     renderCalendar();
@@ -5178,7 +5191,7 @@ function gabSectionHtml(dateStr) {
   if (!canViewGab()) return "";
   const list = getGabForDate(dateStr);
   const editable = canEditGab();
-  if (list.length === 0 && !editable) return "";
+  if (list.length === 0) return "";   // a caixa só aparece no dia que tem gabinete
   const items = list.map(g => `
     <div class="gab-item">
       <div class="gab-time">${g.time ? escapeHtml(formatTime(g.time)) : "—"}</div>
@@ -5198,7 +5211,7 @@ function gabSectionHtml(dateStr) {
         <div class="gab-section-title">${GAB_ICON}Gabinete pastoral${list.length ? ` · ${list.length}` : ""}</div>
         ${editable ? `<button type="button" class="gab-add-btn" data-gab-add="${dateStr}">+ Agendar</button>` : ""}
       </div>
-      ${list.length ? items : `<div class="gab-empty">Nenhum atendimento agendado.</div>`}
+      ${items}
     </div>`;
 }
 
@@ -5254,6 +5267,67 @@ function buildGabPastorOptions(currentValue) {
   // Valor antigo que não está na lista (ex.: cadastro mudou): mantém para não perder o registro
   if (current && !seen.has(masterKey(current))) add(current, `${current} (fora da lista)`);
   return opts.join("");
+}
+
+// Tela "Gabinetes": lista de agendamentos (dia, hora, nome) + botão Agendar
+function renderGabListModal() {
+  const box = $("#gab-list-container");
+  if (!box) return;
+  if (!state.gabListOpen || !canViewGab()) { box.innerHTML = ""; return; }
+  const today = formatDate(new Date());
+  const tab = state.gabListTab === "past" ? "past" : "next";
+  const all = state.gabinetes.filter(g => g.date)
+    .sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || "")));
+  const list = tab === "past" ? all.filter(g => g.date < today).reverse() : all.filter(g => g.date >= today);
+  const editable = canEditGab();
+  const rows = list.map(g => {
+    const d = parseDate(g.date);
+    const wk = d.toLocaleDateString("pt-BR", { weekday: "short" }).replace(".", "");
+    return `
+      <div class="gab-item">
+        <div class="gab-date"><strong>${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}</strong>${escapeHtml(wk)}</div>
+        <div class="gab-time">${g.time ? escapeHtml(formatTime(g.time)) : "—"}</div>
+        <div class="gab-main">
+          <div class="gab-person">${escapeHtml(g.person || "(sem nome)")}</div>
+          ${g.pastor ? `<div class="gab-sub">${escapeHtml(g.pastor)}</div>` : ""}
+        </div>
+        ${editable ? `<div class="gab-actions">
+          <button type="button" class="gab-icon-btn" data-gab-edit="${g.id}" title="Editar"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>
+          <button type="button" class="gab-icon-btn danger" data-gab-del="${g.id}" title="Remover"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        </div>` : ""}
+      </div>`;
+  }).join("");
+  box.innerHTML = `
+    <div class="overlay" data-close-gab-list>
+      <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-block">
+            <div class="modal-eyebrow">Atendimento pastoral</div>
+            <div class="modal-title">Gabinetes</div>
+          </div>
+          <button class="modal-close" data-close-gab-list>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="gab-list-head">
+            <div class="view-mode-toggle" role="tablist">
+              <button type="button" class="vm-btn ${tab === "next" ? "active" : ""}" data-gab-tab="next">Próximos</button>
+              <button type="button" class="vm-btn ${tab === "past" ? "active" : ""}" data-gab-tab="past">Anteriores</button>
+            </div>
+            ${editable ? `<button type="button" class="gab-add-btn" data-gab-add="${today}">+ Agendar</button>` : ""}
+          </div>
+          ${list.length ? rows : `<div class="gab-empty" style="padding: 14px 0;">${tab === "past" ? "Nenhum gabinete anterior." : "Nenhum gabinete agendado."}</div>`}
+        </div>
+      </div>
+    </div>`;
+  box.querySelectorAll("[data-close-gab-list]").forEach((el) => {
+    el.addEventListener("click", () => { state.gabListOpen = false; renderGabListModal(); });
+  });
+  box.querySelectorAll("[data-gab-tab]").forEach((el) => {
+    el.addEventListener("click", () => { state.gabListTab = el.dataset.gabTab; renderGabListModal(); });
+  });
+  bindGabHandlers(box);
 }
 
 function renderGabModal() {
@@ -8405,6 +8479,13 @@ $("#filter-btn").addEventListener("click", () => {
 $("#print-weekly-btn").addEventListener("click", () => {
   openWeeklyProgram();
 });
+$("#gab-list-btn")?.addEventListener("click", () => {
+  if (!canViewGab()) return;
+  state.gabListOpen = true;
+  state.gabListTab = "next";
+  renderGabListModal();
+});
+
 $("#settings-btn").addEventListener("click", () => {
   state.showSettings = true;
   editingItem = null;
@@ -8515,6 +8596,7 @@ attachEnterNavigation($("#search-location"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (state.editingGab) { state.editingGab = null; renderGabModal(); }
+    else if (state.gabListOpen) { state.gabListOpen = false; renderGabListModal(); }
     else if (state.editingEvent) { state.editingEvent = null; renderEventModal(); }
     else if (state.selectedDay) { state.selectedDay = null; renderDayModal(); }
     else if (state.showSettings) { state.showSettings = false; editingItem = null; render(); }
