@@ -247,6 +247,8 @@ button:disabled { cursor: not-allowed; opacity: 0.6; }
   margin-left: auto;
   border-left: 1px solid rgba(255,236,200,.38);
 }
+.leadership.editable { cursor: pointer; border-radius: 10px; padding-right: 12px; transition: background .15s; }
+.leadership.editable:hover { background: rgba(255,240,210,.14); }
 .lead-row {
   display: flex;
   flex-direction: column;
@@ -2391,7 +2393,7 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
       <button id="view-month-btn" class="vm-btn active" data-mode="month" role="tab" aria-selected="true">Mês</button>
       <button id="view-week-btn" class="vm-btn" data-mode="week" role="tab" aria-selected="false">Semana</button>
     </div>
-    <button id="gab-list-btn" class="btn btn-light hidden" title="Gabinetes pastorais agendados" aria-label="Gabinetes pastorais agendados">
+    <button id="gab-list-btn" class="btn btn-primary hidden" title="Gabinetes pastorais agendados" aria-label="Gabinetes pastorais agendados">
       <svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
       <span>Gabinetes</span>
     </button>
@@ -2416,7 +2418,7 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width: 18px; height: 18px; color: var(--amber); flex-shrink: 0;">
       <circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/>
     </svg>
-    <span><strong>Mês inativo.</strong> A agenda começa em <strong>maio/2026</strong>. Use as setas para avançar.</span>
+    <span><strong>Mês inativo.</strong> A agenda começa em <strong>dezembro/2026</strong>. Use as setas para avançar.</span>
   </div>
 
   <div id="filters-panel" class="filters-panel hidden">
@@ -2504,6 +2506,7 @@ img.person-photo-thumb:hover { transform: scale(1.06); }
 
 <div id="day-modal-container"></div>
 <div id="event-modal-container"></div>
+<div id="leaders-modal-container"></div>
 <div id="gab-list-container"></div>
 <div id="gab-modal-container"></div>
 <div id="settings-modal-container"></div>
@@ -2581,7 +2584,7 @@ const DAY_NAMES_MED = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sext
 const DAY_NAMES_FULL = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
 
 // Datas-chave
-const AGENDA_START = "2026-05-01";        // antes disso: agenda inativa
+const AGENDA_START = "2026-12-01";        // antes disso: agenda inativa (meses anteriores ficam desativados)
 const NEW_STRUCTURE_DATE = "2026-05-17";  // a partir desta data: nova estrutura
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -2656,73 +2659,47 @@ async function saveSiteConfig(data) {
 // diante, então todo o histórico (escalas, pregadores, cancelamentos) continua
 // exatamente como está. Desfazer a regra devolve tudo ao estado anterior.
 
-// Cultos semanais que podem ser movidos. Os que dependem da forma do mês
-// (Santa Ceia da 3ª quarta, Santa Ceia Regional, cultos de domingo) ficam fixos.
+// Cultos semanais que podem ser movidos pela tela (aba "Cultos Fixos"). A estrutura PADRÃO
+// da agenda já vem pronta no código (veja getRecurringEventsForDate):
+//   Dez/2026 ......... Palavra: terça | Vitória: quinta | 3ª terça: Santa Ceia (Pr. Willian Borges)
+//                      | 3ª quinta: Santa Ceia Regional (Pr. Cesar Carreira)
+//   Jan/2027 em diante: Culto da Palavra deixa de existir | quinta: "Culto da Palavra e da Vitória"
+//                      | 3ª terça: Santa Ceia Regional | 3ª quinta: Santa Ceia (Pr. Willian Borges)
+//   A semana de 04 a 09/01/2027 fica como estava (Palavra na terça 05/01, Vitória na quinta 07/01).
+// Mudanças futuras: use "Nova mudança" na aba Cultos Fixos.
 const MOVABLE_RECURRING = [
-  { templateId: "seg_vit_2000",        label: "Culto da Vitória",                       nativeDow: 1 },
-  { templateId: "qua_palavra_2000",    label: "Culto da Palavra",                       nativeDow: 3 },
-  { templateId: "qui_vitoriosas_2000", label: "Encontro de Crescimento das Vitoriosas",  nativeDow: 4 },
+  { templateId: "seg_vit_2000",        label: "Culto da Vitória (Palavra e Vitória em 2027)", nativeDow: 4 },
+  { templateId: "qua_palavra_2000",    label: "Culto da Palavra",       nativeDow: 2 },
   // monthly: acontece só na 3ª ocorrência do dia escolhido dentro do mês
-  { templateId: "qua_santaceia_2000",  label: "Santa Ceia (3ª do mês)",                 nativeDow: 3, monthly: true },
+  { templateId: "qua_santaceia_2000",  label: "Santa Ceia (3ª do mês)", nativeDow: 4, monthly: true },
 ];
+// (os templateIds antigos foram mantidos de propósito: as escalas já cadastradas — pregadores,
+//  professores, lições — ficam guardadas por templateId + data e continuam valendo.)
 
-// Regras padrão — usadas enquanto config/recurring não existir no Firestore.
-// 06/10/2026: Palavra → terça, Vitoriosas → quarta, Vitória → quinta.
-const RECURRING_RULES_DEFAULTS = [
-  { id: "mv20261006palavra",    templateId: "qua_palavra_2000",    weekday: 2, from: "2026-10-06" },
-  { id: "mv20261006vitoriosas", templateId: "qui_vitoriosas_2000", weekday: 3, from: "2026-10-06" },
-  { id: "mv20261006vitoria",    templateId: "seg_vit_2000",        weekday: 4, from: "2026-10-06" },
-  { id: "mv20261006santaceia",  templateId: "qua_santaceia_2000",  weekday: 2, from: "2026-10-06" },
-];
+// A estrutura de 2027 vale a partir desta data.
+const STRUCTURE_2027_FROM = "2027-01-01";
+// Culto da Palavra encerra e o Culto da Vitória passa a se chamar "Culto da Palavra e da Vitória"
+// a partir desta data — a semana de 04 a 09/01/2027 é mantida como estava.
+const PALAVRA_VITORIA_FROM = "2027-01-10";
 
-// ESTRUTURA OFICIAL 2027 (vale a partir de 01/01/2027) — aplicada com 1 clique na aba
-// "Cultos Fixos" (admin). O que muda no código é só o domingo de Santa Ceia (ver
-// getRecurringEventsForDate); os dias da semana abaixo são regras gravadas no banco:
-//   • Culto da Vitória ........ toda quinta (já é quinta desde 06/10/2026 → nada a mudar)
-//   • Culto da Palavra ........ deixa de existir. Começa em 10/01/2027 para MANTER como
-//                               está a semana de 04 a 09/01/2027.
-//   • Santa Ceia (3ª do mês) .. passa para a 3ª quinta, a partir de 01/01/2027
-//   • Encontro de Crescimento das Vitoriosas: sem dia definido (será cadastrado depois)
-const OFFICIAL_2027_FROM = "2027-01-01";
-const OFFICIAL_2027_WANTED = [
-  { id: "of2027vitoria",    templateId: "seg_vit_2000",       weekday: 4,    from: "2027-01-01" },
-  { id: "of2027palavra",    templateId: "qua_palavra_2000",   weekday: null, from: "2027-01-10" },
-  { id: "of2027santaceia",  templateId: "qua_santaceia_2000", weekday: 4,    from: "2027-01-01" },
-];
-// Dia efetivo de um culto olhando só uma lista de regras (-1 = não acontece)
-function dowFromRuleList(list, templateId, nativeDow, dateStr) {
-  let best = null;
-  for (const r of list) {
-    if (!r || r.templateId !== templateId || !r.from || r.from > dateStr) continue;
-    if (!best || r.from > best.from) best = r;
-  }
-  if (!best) return nativeDow;
-  return (best.weekday === null || best.weekday === undefined) ? -1 : Number(best.weekday);
-}
-// O que falta aplicar para a lista de regras atual ficar com a estrutura oficial 2027
-function official2027Plan() {
-  const rules = getRecurringRules();
-  const remove = [];
-  const add = [];
-  for (const w of OFFICIAL_2027_WANTED) {
-    const sameRule = (r) => r.templateId === w.templateId && r.from === w.from
-      && ((r.weekday === null || r.weekday === undefined) ? null : Number(r.weekday)) === w.weekday;
-    const exact = rules.some(sameRule);
-    // regras salvas deste culto que começam em/depois de 01/01/2027 e atrapalham a oficial
-    rules.filter(r => r.templateId === w.templateId && r.from >= OFFICIAL_2027_FROM && !sameRule(r))
-         .forEach(r => remove.push(r.id));
-    if (exact) continue;
-    const remaining = rules.filter(r => !remove.includes(r.id));
-    const meta = MOVABLE_RECURRING.find(x => x.templateId === w.templateId);
-    const target = w.weekday === null ? -1 : w.weekday;
-    if (dowFromRuleList(remaining, w.templateId, meta.nativeDow, w.from) !== target) add.push({ ...w });
-  }
-  return { remove, add, applied: remove.length === 0 && add.length === 0 };
+// Mudanças cadastradas começam do zero: só valem as regras gravadas com rev = RULES_REV.
+// As regras antigas (de antes do reset de dezembro/2026) são ignoradas e somem do banco
+// na próxima vez que o administrador salvar uma mudança.
+const RULES_REV = 2;
+const RECURRING_RULES_DEFAULTS = [];
+
+// Dia padrão (sem nenhuma mudança cadastrada) de cada culto movível numa data.
+// Santa Ceia local: 3ª terça até 31/12/2026 → 3ª quinta a partir de 01/01/2027.
+function baseDowFor(templateId, fallbackDow, dateStr) {
+  if (templateId === "qua_santaceia_2000") return dateStr >= STRUCTURE_2027_FROM ? 4 : 2;
+  if (templateId === "qua_palavra_2000")   return dateStr >= PALAVRA_VITORIA_FROM ? -1 : 2;   // -1 = não acontece
+  return fallbackDow;
 }
 
 // Regras em vigor: o que estiver salvo no Firestore ou, na falta, os padrões.
 function getRecurringRules() {
-  return Array.isArray(state.recurringRules) ? state.recurringRules : RECURRING_RULES_DEFAULTS;
+  const saved = Array.isArray(state.recurringRules) ? state.recurringRules : RECURRING_RULES_DEFAULTS;
+  return saved.filter(r => r && r.rev === RULES_REV);   // regras antigas (sem rev) são ignoradas
 }
 function usingDefaultRecurringRules() { return !Array.isArray(state.recurringRules); }
 
@@ -2740,7 +2717,7 @@ function getRecurringRuleFor(templateId, dateStr) {
 // Dia da semana em vigor (0-6); -1 = o culto foi encerrado naquela data
 function effectiveDowFor(templateId, nativeDow, dateStr) {
   const r = getRecurringRuleFor(templateId, dateStr);
-  if (!r) return nativeDow;
+  if (!r) return baseDowFor(templateId, nativeDow, dateStr);
   return (r.weekday === null || r.weekday === undefined) ? -1 : Number(r.weekday);
 }
 
@@ -2977,10 +2954,10 @@ function getRecurringEventsForDate(dateStr) {
       }
     } else {
       // A partir de 17/05
-      if (isSantaCeia && dateStr >= OFFICIAL_2027_FROM) {
-        // 🆕 A partir de 01/01/2027: Santa Ceia só no culto da manhã (9h30, sem EDP);
+      if (isSantaCeia && dateStr >= STRUCTURE_2027_FROM) {
+        // A partir de 01/01/2027: Santa Ceia só no culto da manhã (10h, sem EDP);
         // a noite é Culto de Celebração às 18h30.
-        events.push(template("dom_sc_1000",  "Santa Ceia (Transmissão)", "09:30", "SANTA_CEIA", ["preacher"], { preacher: "Pr. Silas Malafaia" }));
+        events.push(template("dom_sc_1000",  "Santa Ceia (Transmissão)", "10:00", "SANTA_CEIA", ["preacher"], { preacher: "Pr. Silas Malafaia" }));
         events.push(template("dom_cel_1830", "Culto de Celebração – Noite", "18:30", "CULTOS", ["preacher"]));
       } else if (isSantaCeia) {
         // Primeiro domingo do mês (ou 2º se 1º é dia 01) — Santa Ceia
@@ -2990,63 +2967,46 @@ function getRecurringEventsForDate(dateStr) {
       } else {
         // Domingo normal (após 17/05)
         events.push(template("dom_edp_0900", "EDP", "09:00", "CULTOS", ["professor", "lesson"]));
-        events.push(template("dom_cel_1000", "Culto de Celebração – Manhã", "10:15", "CULTOS", ["preacher"]));
+        events.push(template("dom_cel_1000", "Culto de Celebração – Manhã", "10:00", "CULTOS", ["preacher"]));
         events.push(template("dom_cel_1830", "Culto de Celebração – Noite", "18:30", "CULTOS", ["preacher"]));
       }
     }
   }
 
   // ─── SANTA CEIA MENSAL (3ª ocorrência do dia em vigor) ───
-  // Dia original: 3ª quarta. 🆕 A partir de 06/10/2026: 3ª terça.
-  // Local Advec Sobradinho, pregador Pr. Márcio Nascimento — ambos editáveis por data.
-  const santaCeiaDow = effectiveDowFor("qua_santaceia_2000", 3, dateStr);
+  // Dez/2026: 3ª terça. A partir de 01/01/2027: 3ª quinta (ver baseDowFor).
+  // Local Advec Sobradinho, pregador Pr. Willian Borges — ambos editáveis por data.
+  const santaCeiaDow = effectiveDowFor("qua_santaceia_2000", 4, dateStr);
   const isSantaCeiaDay = santaCeiaDow >= 0 && dow === santaCeiaDow && isThirdWeekdayOfMonth(date, santaCeiaDow);
   if (isSantaCeiaDay) {
     events.push(template(
       "qua_santaceia_2000", "Santa Ceia", "20:00", "SANTA_CEIA",
       ["preacher", "location"],
-      { location: "Advec Sobradinho", preacher: "Pr. Márcio Nascimento" }
+      { location: "Advec Sobradinho", preacher: "Pr. Willian Borges" }
     ));
   }
 
-  // ─── QUARTA antes de 17/05: EDP (preso à quarta, dava lugar à Santa Ceia) ───
-  if (dow === 3 && !isNew && !isSantaCeiaDay) {
-    events.push(template("qua_edp_2000", "EDP", "20:00", "CULTOS", ["professor", "lesson"]));
-  }
-
-  // ─── CULTOS SEMANAIS QUE PODEM MUDAR DE DIA (ver MOVABLE_RECURRING) ───
-  // Dia original: Vitória=segunda, Palavra=quarta, Vitoriosas=quinta.
-  // A partir de 06/10/2026 (regra padrão): Palavra=terça, Vitoriosas=quarta, Vitória=quinta.
-
-  // Culto da Vitória (original: segunda). No dia da Santa Ceia mensal ele não acontece
-  // (ex.: 2027, com os dois na quinta — a Santa Ceia ocupa o lugar do culto da noite).
-  if (occursOnDate("seg_vit_2000", 1, dateStr, dow) && !isSantaCeiaDay) {
-    events.push(template("seg_vit_2000", "Culto da Vitória", "20:00", "CULTOS", ["preacher"]));
-  }
-
-  // Culto da Palavra (original: quarta, só na estrutura nova).
-  // No dia da Santa Ceia mensal o Culto da Palavra não acontece — a regra segue a
-  // Santa Ceia para onde ela for (antes: 3ª quarta; agora: 3ª terça).
-  if (isNew && occursOnDate("qua_palavra_2000", 3, dateStr, dow) && !isSantaCeiaDay) {
-    events.push(template("qua_palavra_2000", "Culto da Palavra", "20:00", "CULTOS", ["preacher"]));
-  }
-
-  // Encontro de Crescimento das Vitoriosas (original: quinta)
-  if (occursOnDate("qui_vitoriosas_2000", 4, dateStr, dow)) {
-    events.push(template("qui_vitoriosas_2000", "Encontro de Crescimento das Vitoriosas", "20:00", "VITORIOSAS", ["preacher"]));
-  }
-
-  // ─── Santa Ceia Regional (BSB) ───
-  // Até 31/12/2026: quinta após a 3ª quarta. A partir de 01/01/2027: 3ª TERÇA do mês
-  // (a Santa Ceia local passou para a 3ª quinta).
-  const isRegionalDay = dateStr >= OFFICIAL_2027_FROM
-    ? (dow === 2 && date.getDate() >= 15 && date.getDate() <= 21)
-    : (dow === 4 && isThursdayAfterSantaCeia(date));
+  // ─── Santa Ceia Regional (BSB) — 3ª quinta em Dez/2026; 3ª TERÇA a partir de 01/01/2027 ───
+  const regionalDow = dateStr >= STRUCTURE_2027_FROM ? 2 : 4;
+  const isRegionalDay = dow === regionalDow && date.getDate() >= 15 && date.getDate() <= 21;
   if (isRegionalDay) {
     events.push(template(
       "qui_sc_regional_2000", "Santa Ceia Regional", "20:00", "ADVEC_BSB",
       ["preacher"], { location: "Advec Brasília", preacher: "Pr. Cesar Carreira" }
     ));
+  }
+
+  // ─── CULTOS SEMANAIS (ver MOVABLE_RECURRING) ───
+  // Nos dias de Santa Ceia (local ou Regional) o culto semanal que cairia no mesmo dia não acontece.
+
+  // Culto da Vitória (quinta) — a partir de 10/01/2027 chama "Culto da Palavra e da Vitória"
+  if (occursOnDate("seg_vit_2000", 4, dateStr, dow) && !isSantaCeiaDay && !isRegionalDay) {
+    events.push(template("seg_vit_2000", dateStr >= PALAVRA_VITORIA_FROM ? "Culto da Palavra e da Vitória" : "Culto da Vitória", "20:00", "CULTOS", ["preacher"]));
+  }
+
+  // Culto da Palavra (terça) — só até 09/01/2027; depois deixa de existir (ver baseDowFor)
+  if (occursOnDate("qua_palavra_2000", 2, dateStr, dow) && !isSantaCeiaDay && !isRegionalDay) {
+    events.push(template("qua_palavra_2000", "Culto da Palavra", "20:00", "CULTOS", ["preacher"]));
   }
 
   // ─── EVENTOS RECORRENTES CRIADOS PELA TELA (config/series) ───
@@ -3123,6 +3083,7 @@ function isSantaCeiaSunday(date) {
 const state = {
   manualEvents: [],            // eventos cadastrados livremente
   gabinetes: [],               // agendamentos de gabinete pastoral (coleção privada "gabinetes"; só quem tem permissão recebe)
+  leadersOpen: false,          // modal de edição dos dirigentes (clicando em "Pastor Dirigente", só admin)
   gabListOpen: false,          // tela "Gabinetes" (lista de agendamentos) aberta?
   gabListTab: "next",          // "next" (de hoje em diante) | "past" (anteriores)
   editingGab: null,            // { mode: "new"|"edit", id?, date, time, person, pastor, notes }
@@ -3130,7 +3091,7 @@ const state = {
   cancelledRecurring: new Set(), // slotIds dos recorrentes cancelados
   viewMode: "month",           // "month" | "week"
   viewYear: 2026,
-  viewMonth: 4,                // Maio (0-indexed)
+  viewMonth: 11,               // Dezembro (0-indexed)
   weekStart: null,             // YYYY-MM-DD (segunda-feira) — definido na 1ª vez que entra em modo semana
   selectedDay: null,
   editingEvent: null,
@@ -3211,6 +3172,7 @@ onAuthStateChanged(fbAuth, async (user) => {
     state.manualEvents = [];
     state.gabinetes = [];
     state.gabListOpen = false;
+    state.leadersOpen = false;
     state.editingGab = null;
     state.recurringOverrides = {};
     state.cancelledRecurring = new Set();
@@ -4515,9 +4477,9 @@ function showToast(msg, type = "success") {
 }
 
 function isMonthInactive(year, month) {
-  // Antes de maio/2026
+  // Antes de dezembro/2026
   if (year < 2026) return true;
-  if (year === 2026 && month < 4) return true;
+  if (year === 2026 && month < 11) return true;
   return false;
 }
 
@@ -4662,6 +4624,8 @@ function render() {
   renderPeopleDatalist();
   renderSettingsModal();
   $("#gab-list-btn")?.classList.toggle("hidden", !canViewGab());
+  const leadEl = $(".leadership");
+  if (leadEl) { leadEl.classList.toggle("editable", isAdminUser()); leadEl.title = isAdminUser() ? "Editar dirigentes" : ""; }
   renderGabListModal();
 
   if (showMonth) {
@@ -5267,6 +5231,63 @@ function buildGabPastorOptions(currentValue) {
   // Valor antigo que não está na lista (ex.: cadastro mudou): mantém para não perder o registro
   if (current && !seen.has(masterKey(current))) add(current, `${current} (fora da lista)`);
   return opts.join("");
+}
+
+// Modal de dirigentes — abre ao clicar em "Pastor Dirigente" no cabeçalho (só admin)
+function renderLeadersModal() {
+  const box = $("#leaders-modal-container");
+  if (!box) return;
+  if (!state.leadersOpen || !isAdminUser()) { box.innerHTML = ""; return; }
+  const c = getSiteConfig();
+  box.innerHTML = `
+    <div class="overlay" data-close-leaders>
+      <div class="modal" onclick="event.stopPropagation()">
+        <div class="modal-header">
+          <div class="modal-title-block">
+            <div class="modal-eyebrow">Cabeçalho</div>
+            <div class="modal-title">Dirigentes</div>
+          </div>
+          <button class="modal-close" data-close-leaders>
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+          </button>
+        </div>
+        <div class="modal-body">
+          <p class="settings-hint">Vale para todos os usuários e também para a Programação Semanal.</p>
+          <div class="field">
+            <label class="field-label" for="cfg-leaderName">Pastor dirigente</label>
+            <input id="cfg-leaderName" class="input" type="text" value="${escapeHtml(c.leaderName)}" placeholder="Ex: Pr. Willian Borges" autocomplete="off">
+          </div>
+          <div class="field">
+            <label class="field-label" for="cfg-viceName">Vice dirigente (opcional)</label>
+            <input id="cfg-viceName" class="input" type="text" value="${escapeHtml(c.viceName)}" placeholder="Deixe em branco se não houver" autocomplete="off">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-close-leaders>Cancelar</button>
+          <button id="cfg-save-btn" class="btn btn-primary">
+            <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
+            Salvar
+          </button>
+        </div>
+      </div>
+    </div>`;
+  box.querySelectorAll("[data-close-leaders]").forEach((el) => {
+    el.addEventListener("click", () => { state.leadersOpen = false; renderLeadersModal(); });
+  });
+  $("#cfg-save-btn")?.addEventListener("click", async () => {
+    const data = {
+      leaderName: $("#cfg-leaderName")?.value.trim() || SITE_CONFIG_DEFAULTS.leaderName,
+      viceName:   $("#cfg-viceName")?.value.trim() || "",
+    };
+    const btn = $("#cfg-save-btn"); if (btn) btn.disabled = true;
+    const ok = await saveSiteConfig(data);
+    if (ok) {
+      showToast("Dirigentes atualizados", "success");
+      state.leadersOpen = false;
+      renderLeadersModal();
+    } else if (btn) btn.disabled = false;
+  });
+  setTimeout(() => $("#cfg-leaderName")?.focus(), 30);
 }
 
 // Tela "Gabinetes": lista de agendamentos (dia, hora, nome) + botão Agendar
@@ -5953,29 +5974,6 @@ function renderSettingsModal() {
         }
       </div>
     `;
-  } else if (tab === "header" && isAdminUser()) {
-    const c = getSiteConfig();
-    bodyHtml = `
-      <p class="settings-hint">Atualize os <strong>dirigentes</strong> exibidos no cabeçalho (e na Programação Semanal). Disponível apenas para administradores. As mudanças valem para todos os usuários. O tema do ano (<strong>${escapeHtml(c.yearScript)} ${escapeHtml(c.yearShout)} ${escapeHtml(c.year)}</strong>) já faz parte da agenda.</p>
-      <div class="header-config-grid">
-        <div class="field-row">
-          <div class="field">
-            <label class="field-label" for="cfg-leaderName">Pastor dirigente</label>
-            <input id="cfg-leaderName" class="input" type="text" value="${escapeHtml(c.leaderName)}" placeholder="Ex: Pr. Willian Borges">
-          </div>
-          <div class="field">
-            <label class="field-label" for="cfg-viceName">Vice dirigente (opcional)</label>
-            <input id="cfg-viceName" class="input" type="text" value="${escapeHtml(c.viceName)}" placeholder="Deixe em branco se não houver">
-          </div>
-        </div>
-      </div>
-      <div class="settings-add-row" style="justify-content: flex-end; gap: 10px;">
-        <button id="cfg-save-btn" class="btn btn-primary">
-          <svg class="icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>
-          Salvar dirigentes
-        </button>
-      </div>
-    `;
   } else if (tab === "recurring" && isAdminUser()) {
     const hojeStr = formatDate(new Date());
     const rules = getRecurringRules();
@@ -5999,7 +5997,9 @@ function renderSettingsModal() {
         <div class="settings-item" style="align-items: flex-start;">
           <div style="flex: 1; min-width: 0;">
             <span class="settings-item-name">${escapeHtml(m.label)}</span>
-            <div class="settings-hint" style="margin: 2px 0 0;">Hoje: ${hoje} <em style="color: var(--muted);">· originalmente ${dowPhrase(m.nativeDow, m.monthly)}</em></div>
+            <div class="settings-hint" style="margin: 2px 0 0;">Hoje: ${hoje}</div>
+            ${(m.templateId === "qua_santaceia_2000" && hojeStr < STRUCTURE_2027_FROM) ? `<div class="settings-hint" style="margin: 2px 0 0;">→ a partir de 01/01/2027, passa a ser <strong>${dowPhrase(4, true)}</strong> <em style="color: var(--muted);">(padrão da agenda)</em></div>` : ""}
+            ${(m.templateId === "qua_palavra_2000" && hojeStr < PALAVRA_VITORIA_FROM) ? `<div class="settings-hint" style="margin: 2px 0 0;">→ a partir de 10/01/2027, <strong>deixa de acontecer</strong> <em style="color: var(--muted);">(padrão da agenda; a quinta vira “Culto da Palavra e da Vitória”)</em></div>` : ""}
             ${futuras}
           </div>
         </div>`;
@@ -6051,31 +6051,9 @@ function renderSettingsModal() {
         </p>
       </div>
 
-      ${(() => {
-        const plan = official2027Plan();
-        const lines = [
-          "<strong>Culto da Vitória:</strong> toda quinta",
-          "<strong>Culto da Palavra:</strong> deixa de existir (semana de 04 a 09/01/2027 mantida como está; encerra a partir de 10/01)",
-          "<strong>Santa Ceia (3ª do mês):</strong> 3ª quinta do mês",
-          "<strong>Santa Ceia de domingo:</strong> só o culto da manhã, 9h30 (sem EDP); à noite, Culto de Celebração 18h30 <em style=\"color: var(--muted);\">(já automático a partir de 01/01/2027)</em>",
-          "<strong>Encontro de Crescimento das Vitoriosas:</strong> sem dia definido — será cadastrado depois",
-        ].map(t => `<div class="settings-hint" style="margin: 3px 0;">• ${t}</div>`).join("");
-        return `
-      <div style="margin: 0 0 18px; padding: 12px 14px; border: 1px solid var(--navy-deep); border-radius: 12px; background: rgba(20,50,64,.04);">
-        <h4 style="margin: 0 0 6px; font-family: 'Fraunces', serif; color: var(--navy-deep);">Estrutura oficial de 2027 · a partir de 01/01/2027</h4>
-        ${lines}
-        <div style="margin-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
-          ${plan.applied
-            ? `<span class="settings-hint" style="margin: 0; color: #1B5E20; font-weight: 600;">✔ Já aplicada: os cultos semanais seguem esta estrutura.</span>`
-            : `<span class="settings-hint" style="margin: 0;">Falta aplicar: ${plan.add.length} mudança(s) nova(s)${plan.remove.length ? ` e ${plan.remove.length} ajuste(s) de regra antiga` : ""}. Nada é apagado e dá para desfazer na lista abaixo.</span>
-               <button id="rr-official-2027" class="btn btn-primary">Aplicar estrutura 2027</button>`}
-        </div>
-      </div>`;
-      })()}
-
       <h4 style="margin: 0 0 8px; font-family: 'Fraunces', serif; color: var(--navy-deep);">Como está hoje</h4>
       <div class="settings-list">${statusItems}</div>
-      ${usingDefaultRecurringRules() ? `<p class="settings-hint" style="margin-top: 6px;"><em>As mudanças abaixo ainda são as que vieram configuradas no sistema. Ao salvar qualquer alteração aqui, elas passam a ficar guardadas no banco.</em></p>` : ``}
+      <p class="settings-hint" style="margin-top: 6px;"><em>Estrutura padrão da agenda: Culto da Palavra na terça (até 05/01/2027), Culto da Vitória na quinta (a partir de 10/01/2027, \"Culto da Palavra e da Vitória\") e Santa Ceia mensal (3ª terça até dez/2026, 3ª quinta a partir de 01/01/2027). Use \"Nova mudança\" só quando algo mudar.</em></p>
 
       <h4 style="margin: 20px 0 8px; font-family: 'Fraunces', serif; color: var(--navy-deep);">Nova mudança</h4>
       <div class="header-config-grid">
@@ -6320,7 +6298,6 @@ function renderSettingsModal() {
     <button class="settings-tab ${tab === 'periods' ? 'active' : ''}" data-settings-tab="periods">Períodos Especiais</button>
     <button class="settings-tab ${tab === 'notices' ? 'active' : ''}" data-settings-tab="notices">Avisos do Mês</button>
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'users' ? 'active' : ''}" data-settings-tab="users">Usuários</button>` : ''}
-    ${isAdminUser() ? `<button class="settings-tab ${tab === 'header' ? 'active' : ''}" data-settings-tab="header">Dirigentes</button>` : ''}
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'recurring' ? 'active' : ''}" data-settings-tab="recurring">Cultos Fixos</button>` : ''}
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'series' ? 'active' : ''}" data-settings-tab="series">Eventos Recorrentes</button>` : ''}
     ${isAdminUser() ? `<button class="settings-tab ${tab === 'backup' ? 'active' : ''}" data-settings-tab="backup">Backup</button>` : ''}
@@ -6847,43 +6824,6 @@ function bindSettingsHandlers() {
   });
 
   // ── Aba Cabeçalho: salvar / restaurar (admin-only) ──
-  $("#cfg-save-btn")?.addEventListener("click", async () => {
-    const data = {
-      leaderName: $("#cfg-leaderName")?.value.trim() || SITE_CONFIG_DEFAULTS.leaderName,
-      viceName:   $("#cfg-viceName")?.value.trim() || "",
-    };
-    const ok = await saveSiteConfig(data);
-    if (ok) showToast("Dirigentes atualizados", "success");
-  });
-
-  // ── Aba Cultos Fixos: aplicar a estrutura oficial 2027 (admin-only) ──
-  $("#rr-official-2027")?.addEventListener("click", async () => {
-    if (!isAdminUser()) { showToast("Acesso restrito a administradores", "error"); return; }
-    const plan = official2027Plan();
-    if (plan.applied) { showToast("A estrutura 2027 já está aplicada", "success"); return; }
-    const rules = getRecurringRules();
-    const linhas = [
-      ...plan.remove.map(id => {
-        const r = rules.find(x => x.id === id);
-        const m = r && MOVABLE_RECURRING.find(x => x.templateId === r.templateId);
-        return `• ajusta a regra antiga de ${m ? m.label : (r ? r.templateId : id)} (a partir de ${r ? brDate(r.from) : "?"})`;
-      }),
-      ...plan.add.map(r => {
-        const m = MOVABLE_RECURRING.find(x => x.templateId === r.templateId);
-        return r.weekday === null
-          ? `• ${m.label}: deixa de acontecer a partir de ${brDate(r.from)}`
-          : `• ${m.label}: passa a ser ${dowPhrase(r.weekday, m.monthly)} a partir de ${brDate(r.from)}`;
-      }),
-    ].join("\n");
-    if (!confirm(`Aplicar a estrutura oficial de 2027?\n\n${linhas}\n\nNada é apagado e dá para desfazer na lista "Mudanças cadastradas".`)) return;
-    const btn = $("#rr-official-2027");
-    if (btn) { btn.disabled = true; btn.textContent = "Aplicando…"; }
-    const ok = await saveRecurringRules([...rules.filter(r => !plan.remove.includes(r.id)), ...plan.add]);
-    if (ok) {
-      showToast("Estrutura de 2027 aplicada", "success");
-    } else if (btn) { btn.disabled = false; btn.textContent = "Aplicar estrutura 2027"; }
-  });
-
   // ── Aba Cultos Fixos: aplicar / desfazer mudança de dia (admin-only) ──
   $("#rr-apply-btn")?.addEventListener("click", async () => {
     if (!isAdminUser()) { showToast("Acesso restrito a administradores", "error"); return; }
@@ -6922,6 +6862,7 @@ function bindSettingsHandlers() {
       const novaRegra = {
         id: "r" + Date.now().toString(36),
         templateId, weekday, from,
+        rev: RULES_REV,
       };
       const ok = await saveRecurringRules([...getRecurringRules(), novaRegra]);
       if (!ok) return;
@@ -8419,13 +8360,13 @@ $("#next-month").addEventListener("click", () => {
 });
 // Define a visão (mês + semana) para HOJE. Usado tanto na inicialização da
 // aplicação (abrir sempre no mês/semana atual) quanto no botão "Hoje".
-// Se hoje for antes de maio/2026 (agenda inativa), cai para maio/2026.
+// Se hoje for antes de dezembro/2026 (agenda inativa), cai para dezembro/2026.
 function setTodayView() {
   const t = new Date();
   if (isMonthInactive(t.getFullYear(), t.getMonth())) {
     state.viewYear = 2026;
-    state.viewMonth = 4;
-    state.weekStart = formatDate(startOfWeek(new Date(2026, 4, 15)));
+    state.viewMonth = 11;
+    state.weekStart = formatDate(startOfWeek(new Date(2026, 11, 14)));
   } else {
     state.viewYear = t.getFullYear();
     state.viewMonth = t.getMonth();
@@ -8479,6 +8420,12 @@ $("#filter-btn").addEventListener("click", () => {
 $("#print-weekly-btn").addEventListener("click", () => {
   openWeeklyProgram();
 });
+$(".leadership")?.addEventListener("click", () => {
+  if (!isAdminUser()) return;
+  state.leadersOpen = true;
+  renderLeadersModal();
+});
+
 $("#gab-list-btn")?.addEventListener("click", () => {
   if (!canViewGab()) return;
   state.gabListOpen = true;
@@ -8596,6 +8543,7 @@ attachEnterNavigation($("#search-location"));
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (state.editingGab) { state.editingGab = null; renderGabModal(); }
+    else if (state.leadersOpen) { state.leadersOpen = false; renderLeadersModal(); }
     else if (state.gabListOpen) { state.gabListOpen = false; renderGabListModal(); }
     else if (state.editingEvent) { state.editingEvent = null; renderEventModal(); }
     else if (state.selectedDay) { state.selectedDay = null; renderDayModal(); }
